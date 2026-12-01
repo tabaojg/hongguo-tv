@@ -5,8 +5,8 @@
     return i18n && i18n.t ? i18n.t(key, params, fallback) : fallback;
   }
 
-  // WebView HTML video is the default on every supported Android version.
-  // Media3 is kept as a bounded fallback for devices whose WebView cannot
+  // Automatic mode starts with WebView HTML video on every supported Android version.
+  // Media3 is a manual primary choice or a bounded fallback for devices whose WebView cannot
   // load the media. The Android version alone does not prove which decoder or
   // surface path is stable on a vendor TV build.
   var domVideo = document.getElementById('hero-video');
@@ -21,10 +21,15 @@
   var FALLBACK_POLICY = { zeroProgressMs: 1800, firstFrameMs: 3000, preferenceTtlMs: 30 * 24 * 60 * 60 * 1000 };
   var PREFERENCE_KEY = 'hongguo.native-player.preference.v1';
   var fixedNative = false, sourceCodec = '';
+  var preserveNativePlayerNextSource = false, preserveNativePlayerForLoad = false;
   try { nativeEnabled = !!(bridge && bridge.isAvailable && bridge.isAvailable()); } catch (ignored) {}
   try { fixedNative = !!(nativeEnabled && bridge.engine && bridge.engine() === 'mpv'); } catch (ignoredEngine) {}
-  var primaryMedia3 = false;
-  try { primaryMedia3 = !!(nativeEnabled && !fixedNative && bridge.primaryPlayback && bridge.primaryPlayback()); } catch (ignoredPrimary) {}
+  function prefersPrimaryMedia3() {
+    try { return !!(nativeEnabled && !fixedNative && bridge.primaryPlayback && bridge.primaryPlayback()); }
+    catch (ignoredPrimary) { return false; }
+  }
+  // Snapshot the manual choice only at a source boundary, never during playback.
+  var primaryMedia3 = prefersPrimaryMedia3();
   var primaryNative = fixedNative || primaryMedia3;
   if (!domVideo || !nativeEnabled) {
     window.HongguoNativePlaybackAdapter = { enabled: false, video: function () { return domVideo; } };
@@ -34,15 +39,6 @@
   var listeners = {};
   var sequence = 0;
   var loadId = 'hongguo-' + (++sequence);
-  // A same-series episode switch hands the next URL to the player that is
-  // already decoding. Releasing it first tears down MediaCodec and the audio
-  // track, and rebuilding them is what made the first moment of the next
-  // episode look like the remote's pause key had been pressed. The window is
-  // bounded: a switch that never delivers a new source falls back to a real
-  // teardown so a paused player cannot hold the surface.
-  var SWAP_RETAIN_MS = 5000;
-  var swapRetainUntil = 0;
-  var swapRetainTimer = null;
   // Diagnostic identity is independent of callback IDs, which restart when
   // the page reloads. Never match a persisted snapshot from an earlier page.
   var diagnosticPage = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
@@ -92,6 +88,7 @@
     } catch (ignoredStorage) { return false; }
   }
   function clearMedia3Preference() {
+    if (primaryNative) return;
     var preferences = preferenceBridge();
     if (preferences) {
       try { preferences.clearMedia3Preference(); } catch (ignoredNativePreference) {}
@@ -133,12 +130,13 @@
   if (primaryNative) { usingNative = true; document.documentElement.classList.add('native-playback'); }
 
   function isNative() { return nativeEnabled && usingNative; }
-  // True only while an episode switch is being staged on the live player. The
-  // old item must already be paused, otherwise a plain source replacement
-  // would leave the previous episode running under the new page state.
-  function retainSwapPlayer() {
-    return !!(swapRetainUntil && now() < swapRetainUntil && primaryMedia3 && isNative() && state.paused);
-  }
+  // Same-series episode switches can hand the next URL to the live Media3
+  // player instead of rebuilding it. A bounded watchdog releases a player
+  // whose promised next source never arrives, so a paused surface cannot be
+  // left behind. This mirrors the explicit retain/release API used by app.js.
+  var SWAP_RETAIN_MS = 5000;
+  var swapRetainUntil = 0;
+  var swapRetainTimer = null;
   function endSwapRetain() {
     swapRetainUntil = 0;
     if (swapRetainTimer !== null) { clearTimeout(swapRetainTimer); swapRetainTimer = null; }
@@ -148,9 +146,9 @@
     swapRetainTimer = setTimeout(function () {
       swapRetainTimer = null;
       if (!swapRetainUntil) return;
-      // No play() arrived inside the window: release exactly as the retired
-      // path did, so a stalled switch cannot leave a paused player on screen.
       endSwapRetain();
+      preserveNativePlayerNextSource = false;
+      preserveNativePlayerForLoad = false;
       if (!isNative()) return;
       loadId = 'hongguo-' + (++sequence);
       nativeRequested = false;
@@ -328,9 +326,16 @@
     syncBounds();
     nativeDiagnosticId = diagnosticPage + '-' + loadId;
     var payload = JSON.stringify({ source: localSource(state.source), start_position: state.currentTime || 0,
-      paused: false, speed: state.playbackRate || 1, diagnostic_id: nativeDiagnosticId });
+      paused: false, speed: state.playbackRate || 1, video_codec: String(sourceCodec || '').slice(0, 256),
+      diagnostic_id: nativeDiagnosticId });
     try { nativeRequested = true; bridge.play(loadId, payload); endSwapRetain(); }
     catch (error) { nativeRequested = false; endSwapRetain(); dispatch('error', error); }
+  }
+  function beginNativeSource(id, preservePlayer) {
+    try {
+      if (preservePlayer && typeof bridge.beginPreservingPlayer === 'function') bridge.beginPreservingPlayer(id);
+      else if (bridge.begin) bridge.begin(id);
+    } catch (ignoredBegin) {}
   }
   function startNativeFallback(force, reason) {
     if (!nativeEnabled || usingNative || nativeAttempted || !state.source || !force && state.paused) return false;
@@ -372,7 +377,6 @@
     if (fixedNative) return;
     if (!isNative()) return;
     clearFallbackTimer();
-    endSwapRetain();
     try { if (bridge.stop) bridge.stop(); } catch (ignoredStop) {}
     clearMedia3Preference();
     var source = state.source;
@@ -427,8 +431,10 @@
     nativeRequested = false;
     nativeDiagnosticId = '';
     loadId = 'hongguo-' + (++sequence);
-    var retainPlayer = retainSwapPlayer();
-    if (retainPlayer) armSwapWatchdog();
+    preserveNativePlayerForLoad = false;
+    var wasNative = isNative();
+    primaryMedia3 = prefersPrimaryMedia3();
+    primaryNative = fixedNative || primaryMedia3;
     if (isNative() && !primaryMedia3) {
       clearFallbackTimer();
       try {
@@ -443,18 +449,34 @@
         // that stale mute for the user's preference.
         domVideo.volume = state.volume;
         domVideo.muted = state.muted;
+        domVideo.playbackRate = state.playbackRate;
       }
       usingNative = fixedNative;
       if (!fixedNative) document.documentElement.classList.remove('native-playback');
     }
     if (primaryMedia3) {
       clearFallbackTimer();
-      // During an episode switch the live ExoPlayer (and its surface) is kept;
-      // bridge.play() swaps the media item on it instead of rebuilding it.
-      if (!retainPlayer) { try { if (next && bridge.begin) bridge.begin(loadId); } catch (ignoredBegin) {} }
+      var preservePlayer = !!(next && preserveNativePlayerNextSource);
+      preserveNativePlayerNextSource = false;
+      preserveNativePlayerForLoad = preservePlayer;
+      try {
+        // A preserving switch is finalized by proxy.load() immediately after
+        // this source assignment. Avoid clearing the same ExoPlayer twice.
+        if (next && !preservePlayer) beginNativeSource(loadId, false);
+        else if (!next && wasNative && bridge.stop) bridge.stop();
+      } catch (ignoredBegin) {}
       usingNative = true;
       document.documentElement.classList.add('native-playback');
+      if (!wasNative) {
+        state.volume = Number(domVideo.volume);
+        state.muted = !!domVideo.muted;
+        state.playbackRate = Number(domVideo.playbackRate) || 1;
+        try { domVideo.pause(); } catch (ignoredPause) {}
+        try { domVideo.removeAttribute('src'); domVideo.load(); } catch (ignoredUnload) {}
+      }
+      try { if (bridge.setVolume) bridge.setVolume(state.volume, state.muted); } catch (ignoredVolume) {}
     }
+    if (window.HongguoNativePlaybackAdapter) window.HongguoNativePlaybackAdapter.engine = fixedNative ? 'mpv' : primaryMedia3 ? 'media3' : 'webview_media3';
     attempt = newAttempt();
     nativeAttempted = primaryMedia3;
     state.source = next;
@@ -489,15 +511,21 @@
     dispatchEvent: function (event) { if (event && event.type) dispatch(event.type, event); return true; },
     load: function () {
       if (!isNative()) { clearFallbackTimer(); domVideo.load(); return; }
-      var retainPlayer = retainSwapPlayer();
-      if (retainPlayer) armSwapWatchdog();
       loadId = 'hongguo-' + (++sequence);
       nativeRequested = false;
       nativeDiagnosticId = '';
       proxy.error = null;
       state.currentTime = state.startPosition; state.duration = NaN; state.paused = true; state.ended = false; state.seeking = false;
       state.readyState = 0; state.videoWidth = 0; state.videoHeight = 0; state.seekPending = false; state.started = false;
-      if (!retainPlayer) { try { bridge.begin(loadId); } catch (ignored) {} }
+      var retainedSwap = !!(swapRetainUntil && now() < swapRetainUntil &&
+        primaryMedia3 && isNative());
+      var preservePlayer = !!(
+        retainedSwap ||
+        (primaryMedia3 && state.source &&
+          (preserveNativePlayerForLoad || preserveNativePlayerNextSource)));
+      preserveNativePlayerNextSource = false;
+      preserveNativePlayerForLoad = false;
+      beginNativeSource(loadId, preservePlayer);
       dispatch('emptied');
     },
     play: function () {
@@ -539,7 +567,7 @@
       if (!isNative()) {
         resetToDomSource(next); return;
       }
-      if (next !== state.source) { resetToDomSource(next); return; }
+      if (next !== state.source || prefersPrimaryMedia3() !== primaryMedia3) { resetToDomSource(next); return; }
       state.source = next; proxy.networkState = state.source ? 2 : 0; if (!state.source) setClass('has-source', false);
     } },
     currentTime: { get: function () { return isNative() ? state.currentTime : domVideo.currentTime; }, set: function (value) { if (!isNative()) { domVideo.currentTime = value; return; } var next = Number(value); if (!isFinite(next)) return; state.seeking = true; state.seekPending = true; state.currentTime = Math.max(0, next); dispatch('seeking'); if (bridge.seekTo) try { bridge.seekTo(state.currentTime); } catch (ignored) {} } },
@@ -562,8 +590,8 @@
       detail = detail || {};
       if (name === 'buffering' || name === 'waiting') { state.readyState = 1; state.seeking = false; dispatch('waiting', detail); return; }
       if (name === 'outputstate') { dispatch('nativeoutputstate', { type: 'nativeoutputstate', coreIdle: detail.core_idle }); return; }
-      // standard/Media3 reports once when hardware decode failed and fell back
-      // to a software decoder; surface it as a short, auto-hiding notice.
+      // hardware decode failed and this session fell back to a software decoder;
+      // surface it as a short, auto-hiding notice (handled by app.js).
       if (name === 'software-fallback') { dispatch('nativesoftwarefallback', { type: 'nativesoftwarefallback' }); return; }
       if (name === 'frame') {
         state.readyState = 3; state.videoWidth = Number(detail.width) || 0; state.videoHeight = Number(detail.height) || 0;
@@ -590,7 +618,6 @@
       if (name === 'ended') { state.ended = true; state.paused = true; state.seeking = false; notifyPlaybackActive(false); dispatch('ended', detail); return; }
       if (name === 'error') {
         notifyPlaybackActive(false);
-        endSwapRetain();
         if (fixedNative) {
           state.paused = true; state.started = false; state.readyState = 0;
           nativeRequested = false;
@@ -650,6 +677,36 @@
   window.HongguoNativePlaybackAdapter = {
     enabled: true,
     engine: fixedNative ? 'mpv' : primaryMedia3 ? 'media3' : 'webview_media3',
+    primaryPlayback: function () { return primaryMedia3; },
+    preservePlayerForNextSource: function () {
+      if (!primaryMedia3 || !isNative()) return false;
+      preserveNativePlayerNextSource = true;
+      return true;
+    },
+    // app.js declares a same-series episode swap through these two methods.
+    // They drive the same preserve flag above plus a bounded watchdog so a
+    // stalled switch releases the player instead of leaving a paused surface.
+    retainPlayerForSwap: function () {
+      if (!primaryMedia3 || !isNative()) return false;
+      preserveNativePlayerNextSource = true;
+      swapRetainUntil = now() + SWAP_RETAIN_MS;
+      armSwapWatchdog();
+      return true;
+    },
+    releaseSwapRetention: function () {
+      var had = !!swapRetainUntil;
+      endSwapRetain();
+      preserveNativePlayerNextSource = false;
+      preserveNativePlayerForLoad = false;
+      if (had && isNative()) {
+        loadId = 'hongguo-' + (++sequence);
+        nativeRequested = false;
+        nativeDiagnosticId = '';
+        try { bridge.begin(loadId); } catch (ignoredBegin) {}
+        dispatch('emptied');
+      }
+      return had;
+    },
     video: function () { return proxy; },
     domVideo: function () { return domVideo; },
     isNative: isNative,
@@ -699,28 +756,7 @@
       if (isNative()) state.currentTime = state.startPosition;
     },
     syncBounds: syncBounds,
-    enableNative: function () { return startNativeFallback(true); },
-    // Declared just before an intra-series episode switch: the next source is
-    // staged on the player that is already running instead of releasing it.
-    retainPlayerForSwap: function () {
-      if (!primaryMedia3 || !isNative()) return false;
-      swapRetainUntil = now() + SWAP_RETAIN_MS;
-      return true;
-    },
-    // The switch was abandoned (left the player, failed preparation): release
-    // the retained player and hide its surface, as a normal reset would.
-    releaseSwapRetention: function () {
-      var pending = swapRetainUntil;
-      endSwapRetain();
-      if (!pending || !isNative()) return false;
-      loadId = 'hongguo-' + (++sequence);
-      nativeRequested = false;
-      nativeDiagnosticId = '';
-      state.paused = true;
-      try { bridge.begin(loadId); } catch (ignoredBegin) {}
-      dispatch('emptied');
-      return true;
-    }
+    enableNative: function () { return startNativeFallback(true); }
   };
   // app.js intentionally keeps its established DOM lookup contract. Redirect
   // only this media element so existing focus, history and test seams remain

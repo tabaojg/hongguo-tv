@@ -74,6 +74,8 @@
     danmakuRegion: '.danmaku-region-action',
     danmakuSize: '.danmaku-size-action',
     episodePrefetch: '.episode-prefetch-action',
+    playbackRoute: '.playback-route-action',
+    hevcHardware: '.hevc-hardware-action',
     playbackModes: '.playback-mode-action',
     smsQR: '.sms-qr-action',
     rankModal: '.rank-filter-option, .rank-filter-close, .rank-filter-apply',
@@ -480,6 +482,15 @@
     if (String(value) === '1003') return '1001';
     return /^[0-9]{1,16}$/.test(String(value || '')) ? String(value) : '';
   }
+  function rememberResolvedPlaybackContentType(item, detail) {
+    var value = String(detail && detail.content_type || '');
+    if (!item || !/^[0-9]{1,16}$/.test(value) ||
+        detail.series_id && String(detail.series_id) !== String(item.series_id)) return;
+    // Launch entries (including Android TV channel cards) may contain only an
+    // ID and title. Keep the authoritative type on the feed item so the next
+    // episode's prefetch key is identical to the active playback's key.
+    item.content_type = value;
+  }
   // webOS can leave the first local Range response waiting on an upstream
   // request for several seconds. Keep that delay bounded for the TV player;
   // desktop and MPV retain their existing recovery windows.
@@ -491,6 +502,7 @@
     retryDelayMs: window.HongguoWebOS ? 1500 : 3000,
     retryWindowMs: window.HongguoWebOS ? 12000 : 0,
     maxAgeMs: window.HongguoWebOS ? 120000 : 0,
+    allowRecoveredTransient5xx: !!window.HongguoWebOS,
     fullMaxAgeMs: 110 * 60 * 1000,
     lookup: function (info, signal) {
       return getDetail(info.item, signal).then(function (detail) {
@@ -1391,6 +1403,8 @@
     if (element.classList.contains('danmaku-region-action')) return 'danmakuRegion';
     if (element.classList.contains('danmaku-size-action')) return 'danmakuSize';
     if (element.classList.contains('episode-prefetch-action')) return 'episodePrefetch';
+    if (element.classList.contains('playback-route-action')) return 'playbackRoute';
+    if (element.classList.contains('hevc-hardware-action')) return 'hevcHardware';
     if (element.classList.contains('playback-mode-action')) return 'playbackModes';
     if (element.classList.contains('account-action')) return 'accountActions';
     if (element.classList.contains('confirm-button')) return 'confirmation';
@@ -1486,6 +1500,10 @@
     return document.querySelector('.side-item.is-active') || document.querySelector('.side-item');
   }
 
+  function selectedStandardPlayback() {
+    return firstVisible('.playback-route-action[aria-pressed="true"]') || firstVisible('.playback-route-action') ||
+      firstVisible('.hevc-hardware-action[aria-pressed="true"]') || firstVisible('.hevc-hardware-action');
+  }
   function selectedSidebarDisplay() {
     return firstVisible('.sidebar-display-action[aria-pressed="true"]') || firstVisible('.sidebar-display-action');
   }
@@ -1996,19 +2014,19 @@
     if (zone === 'startupPage') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up') return selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'localeActions') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up') return firstVisible('.startup-page-action[aria-pressed="true"]') || firstVisible('.startup-page-action') || selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'recommendationDirection') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up') return firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.auto-cinema-action') || firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'repairSettings') {
@@ -2032,7 +2050,7 @@
     }
     if (zone === 'miniPlayerSettings') {
       if (direction === 'left') return activeSidebar();
-      if (direction === 'up') return firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
+      if (direction === 'up') return firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
       if (direction === 'down') return selectedSidebarDisplay() || activeSidebar();
       return null;
     }
@@ -2040,45 +2058,53 @@
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up') return firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
       if (direction === 'down' && firstVisible('.recommendation-auto-cinema-action')) return firstVisible('.recommendation-auto-cinema-action');
-      if (direction === 'down') return firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || selectedSidebarDisplay() || activeSidebar();
+      if (direction === 'down') return firstVisible('.webos-audio-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'recommendationAutoCinema') {
       if (direction === 'left') return activeSidebar();
       if (direction === 'up') return firstVisible('.auto-cinema-action') || activeSidebar();
-      if (direction === 'down') return firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'webosAudio') {
       if (direction === 'left') return activeSidebar();
       if (direction === 'up') return firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'portraitBackground') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up' && firstVisible('.recommendation-auto-cinema-action')) return firstVisible('.recommendation-auto-cinema-action');
       if (direction === 'up') return firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'danmakuRegion') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up' && !firstVisible('.portrait-background-action') && firstVisible('.recommendation-auto-cinema-action')) return firstVisible('.recommendation-auto-cinema-action');
       if (direction === 'up') return firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'danmakuSize') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up') return moveGrid('.danmaku-size-action', current, direction) || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || activeSidebar();
-      if (direction === 'down') return moveGrid('.danmaku-size-action', current, direction) || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return moveGrid('.danmaku-size-action', current, direction) || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
     if (zone === 'episodePrefetch') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
       if (direction === 'up') return firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
-      if (direction === 'down') return firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      if (direction === 'down') return selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.windows-playback-action[aria-pressed="true"]') || firstVisible('.windows-playback-action') || firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
+      return null;
+    }
+    if (zone === 'playbackRoute' || zone === 'hevcHardware') {
+      if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
+      if (direction === 'up' && zone === 'hevcHardware') return firstVisible('.playback-route-action[aria-pressed="true"]') || firstVisible('.playback-route-action') || activeSidebar();
+      if (direction === 'down' && zone === 'playbackRoute' && firstVisible('.hevc-hardware-action')) return firstVisible('.hevc-hardware-action[aria-pressed="true"]') || firstVisible('.hevc-hardware-action');
+      if (direction === 'up') return firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || activeSidebar();
+      if (direction === 'down') return activeSidebar();
       return null;
     }
     if (zone === 'playbackModes') {
@@ -2089,7 +2115,7 @@
     }
     if (zone === 'windowsPlayback') {
       if (direction === 'left' || direction === 'right') return moveWithinZone(zone, current, direction) || (direction === 'left' ? activeSidebar() : null);
-      if (direction === 'up') return firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
+      if (direction === 'up') return selectedStandardPlayback() || firstVisible('.playback-mode-action[aria-pressed="true"]') || firstVisible('.playback-mode-action') || firstVisible('.episode-prefetch-action[aria-pressed="true"]') || firstVisible('.episode-prefetch-action') || firstVisible('.danmaku-size-action[aria-pressed="true"]') || firstVisible('.danmaku-size-action') || firstVisible('.danmaku-region-action[aria-pressed="true"]') || firstVisible('.danmaku-region-action') || firstVisible('.portrait-background-action[aria-pressed="true"]') || firstVisible('.portrait-background-action') || firstVisible('.webos-audio-action') || firstVisible('.auto-cinema-action') || firstVisible('.recommendation-direction-action[aria-pressed="true"]') || firstVisible('.recommendation-direction-action') || firstVisible('.locale-action[aria-pressed="true"]') || firstVisible('.locale-action') || selectedSidebarDisplay() || activeSidebar();
       if (direction === 'down') return firstVisible('.desktop-mini-titlebar-action') || activeSidebar();
       return null;
     }
@@ -4728,8 +4754,8 @@
 
   function firstVid(item) {
     if (!item) return '';
-    if (item.vid) return item.vid;
-    if (item.vid_list && item.vid_list.length) return item.vid_list[0];
+    if (/^[1-9][0-9]{0,31}$/.test(String(item.vid || ''))) return item.vid;
+    if (item.vid_list && /^[1-9][0-9]{0,31}$/.test(String(item.vid_list[0] || ''))) return item.vid_list[0];
     return '';
   }
 
@@ -4799,9 +4825,9 @@
       playbackVideoReady(playback, playback.presentation, video));
     nextSeasonHint.update(playback, video, items, allowed);
   }
-  function offerEndRecommendations(playback, detail) {
+  function offerEndRecommendations(playback, detail, manualOnly) {
     if (pageMode() !== 'player' || !endRecommendations || !HongguoEndRecommendations.itemsFor(detail.related, playback.item.series_id).length) return false;
-    endRecommendations.offer(playback, detail.related);
+    endRecommendations.offer(playback, detail.related, { manualOnly: !!manualOnly });
     return true;
   }
   function offerFollowAtEnd(playback, detail, after) {
@@ -5007,6 +5033,7 @@
     }
     playback.continuationPending = true;
     playback.continuationToken = ++continuationGeneration;
+    var completionDetail = null, checkingSeasons = false;
     beginPrefetchedEpisodeHint(playback.item, playback.episode + 1, playback.generation, Date.now(), playback.generation);
     setPlayerStatus(episodeLoadingText(playback.item.episode_count > playback.episode ? playback.episode + 1 : 0));
     getDetail(playback.item).then(function (detail) {
@@ -5019,12 +5046,21 @@
       if (!detail.vid_list || !detail.vid_list.length || playback.episode < Math.max(detail.episode_count || 0, detail.vid_list.length)) {
         throw new Error(uiText('content.seriesIncomplete', '本季集列表不完整'));
       }
+      completionDetail = detail;
+      checkingSeasons = true;
       setPlayerStatus(episodeLoadingText());
       var epoch = accountEpoch;
       return fetchData('/api/v1/series/seasons?series_id=' + encodeURIComponent(playback.item.series_id)).then(function (series) {
         if (!canContinuePlayback(playback)) { deferContinuation(playback); return; }
         if (epoch !== accountEpoch) return;
         if (!Array.isArray(series.items)) throw new Error(uiText('content.seriesInvalid', '系列剧响应无效'));
+        if (!series.items.length && series.source === 'related-no-seasons') {
+          setPlayerStatus(''); revealControls();
+          // This scene confirms no season relation, not a complete catalog.
+          // Leave the viewer in control instead of starting another drama.
+          offerEndRecommendations(playback, detail, true);
+          return;
+        }
         if (!series.items.length) throw new Error(uiText('content.seriesInvalid', '系列剧响应无效'));
         var currentRows = series.items.filter(function (item) { return item.series_id === playback.item.series_id; });
         if (currentRows.length > 1) throw new Error(uiText('content.seasonMismatch', '系列季号不一致'));
@@ -5071,6 +5107,10 @@
             showNotice(uiText('content.continueSeason', '继续播放第{season}季', { season: successor.season_index }));
           } else {
             setPlayerStatus(''); revealControls();
+            if (series.source === 'related-seasons') {
+              offerEndRecommendations(playback, detail, true);
+              return;
+            }
             if (pageMode() === 'recommend' && feedItems.length > 1) playFeedItem(feedIndex + 1, undefined, undefined, null, null, null, newRecommendationOrientationContext());
             else {
               var recommendations = false;
@@ -5102,6 +5142,7 @@
       if (!canContinuePlayback(playback)) { deferContinuation(playback); return; }
       setPlayerStatus(''); revealControls();
       showNotice(uiText('content.continuationPaused', '连续播放已暂停：{error}', { error: localizedError(error, 'common.operationFailed', '操作未完成，请重试。') }));
+      if (checkingSeasons && completionDetail && pageMode() === 'player' && playback.owner === accountEpoch) offerEndRecommendations(playback, completionDetail, true);
     }).then(finishContinuation, finishContinuation);
   }
 
@@ -5962,6 +6003,9 @@
     var hero = document.getElementById('hero');
     var video = document.getElementById('hero-video');
     var placeholder = document.getElementById('hero-placeholder');
+    var nativeAdapter = typeof window !== 'undefined' ? window.HongguoNativePlaybackAdapter : null;
+    var preserveMedia3PlayerForEpisodeSwitch = !!(sameSeries && nativeAtSwitch &&
+      nativeAdapter && typeof nativeAdapter.primaryPlayback === 'function' && nativeAdapter.primaryPlayback());
     var mpvTransition = sameSeries && nativeAtSwitch && playbackEngineName() === 'mpv' && mpvInPlaceReplaceAvailable();
     var keepRangeFrame = sameSeries && playbackMode === 'range' && !!video.getAttribute('src') &&
       (!nativeAtSwitch || playbackEngineName() === 'mpv');
@@ -6025,6 +6069,12 @@
         updatePlaybackControls();
         return true;
       }
+      if (preserveMedia3PlayerForEpisodeSwitch) {
+        // Keep the paused Media3 item/surface alive behind the transition
+        // cover. The new item replaces it after detail and source preparation.
+        updatePlaybackControls();
+        return true;
+      }
       video.removeAttribute('src');
       video.load();
       updatePlaybackControls();
@@ -6041,9 +6091,19 @@
       playbackRequest.episode = episode; playbackRequest.position = position;
       setFeatured(Object.assign({}, item, { start_episode: episode }), false, 'refresh');
       setPlayerStatus(episodeLoadingText(episode));
-      var source = episode === 1 && firstVid(item) && String(item.content_type) !== '1003' ? Promise.resolve(item) : getDetail(item, request.signal);
+      var needsResumeDetail = !forcedEpisode && !resumed &&
+        entry && entry.last_played_at && !(Number(item.episode_count) > 0);
+      var source = !needsResumeDetail && episode === 1 && firstVid(item) && String(item.content_type) !== '1003' ? Promise.resolve(item) : getDetail(item, request.signal);
       return source.then(function (detail) {
         if (generation !== feedGeneration || request.signal.aborted) return null;
+        if (needsResumeDetail) {
+          var resumeItem = Object.assign({}, item, detail);
+          if (!(Number(resumeItem.episode_count) > 0) && detail.vid_list) resumeItem.episode_count = detail.vid_list.length;
+          episode = resumed ? resumed.episode : resumeEpisode(entry, resumeItem);
+          position = forcedPosition !== undefined ? forcedPosition : resumed ? resumed.position : entry && episode === entry.episode && !entry.completed ? entry.position || 0 : 0;
+          playbackRequest.episode = episode; playbackRequest.position = position;
+          setPlayerStatus(episodeLoadingText(episode));
+        }
         var vid = episode === 1 ? firstVid(detail) : detail.vid_list && detail.vid_list[episode - 1];
         if (!vid) throw new Error(uiText('content.episodeNoVideo', '第{episode}集暂无视频数据', { episode: episode }));
         // The detail response is authoritative. An early preview based on
@@ -6051,6 +6111,7 @@
         var pendingCover = document.getElementById('hero-episode-cover').__episodeTarget;
         if (pendingCover && (pendingCover.series_id !== item.series_id || pendingCover.vid !== vid ||
             pendingCover.generation !== generation || pendingCover.owner !== accountEpoch)) clearEpisodeCover();
+        rememberResolvedPlaybackContentType(item, detail);
         var playing = Object.assign({}, item, detail, { start_episode: episode, vid: vid });
         activePlayback = { item: playing, episode: episode, vid: vid, position: position, generation: generation, owner: accountEpoch, started: false, stableSince: 0, lastWrite: 0, completed: false,
           episodeCoverAllowed: keepEpisodeCover,
@@ -6131,6 +6192,10 @@
           activePlayback.videoWidth = Number(data.video_width) || 0;
           activePlayback.videoHeight = Number(data.video_height) || 0;
           bindPlaybackPresentation(activePlayback, data.path);
+          if (preserveMedia3PlayerForEpisodeSwitch && nativeAdapter &&
+              typeof nativeAdapter.preservePlayerForNextSource === 'function') {
+            nativeAdapter.preservePlayerForNextSource();
+          }
           video.src = data.path;
           stageNativePlaybackStartPosition(activePlayback.position);
           playbackQuality = data.quality || '';
@@ -7986,7 +8051,9 @@
         seen[item.series_id] = true; applyReservationOverride(item); return true;
       });
       entry.pending = false; entry.expires = Date.now() + 120000;
-      entry.items.forEach(function (item) { rememberSeasonCatalog(item.series_id, entry); });
+      // Related-work catalogs are relative to the requested drama and must not
+      // authorize autoplay from a sibling without its own reciprocal check.
+      if (!result.source || result.source.indexOf('related-') !== 0) entry.items.forEach(function (item) { rememberSeasonCatalog(item.series_id, entry); });
       rememberSeasonCatalog(id, entry);
       updateNextSeasonHint(document.getElementById('hero-video'));
       if (playbackMenuHintCandidate || (document.getElementById('playback-menu-hint') && !document.getElementById('playback-menu-hint').classList.contains('is-hidden'))) updatePlaybackMenuHintCopy(activePlayback);
@@ -9726,6 +9793,22 @@
     }
   }) : null;
   window.setTimeout(function () { if (announcements) announcements.refresh(); }, 1200);
+  var playbackRouteSettings = window.HongguoPlaybackSettings.createPlaybackRoute({
+    bridge: window.HongguoNativePlayer,
+    render: function (data) {
+      var card = document.getElementById('playback-route-settings');
+      card.classList.toggle('is-hidden', !data.supported);
+      card.querySelectorAll('.playback-route-action').forEach(function (button) {
+        var selected = button.getAttribute('data-mode') === data.mode;
+        button.classList.toggle('account-primary', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      document.getElementById('playback-route-state').textContent = data.message || '';
+    }
+  });
+  document.querySelectorAll('.playback-route-action').forEach(function (button) {
+    button.addEventListener('click', function () { playbackRouteSettings.choose(button.getAttribute('data-mode')); });
+  });
   var hardwareHevcSettings = window.HongguoPlaybackSettings.createHardwareHevc({
     bridge: window.HongguoNativePlayer,
     render: function (data) {

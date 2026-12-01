@@ -151,7 +151,7 @@ test('the actual webOS speed menu accepts remote selection after opt-in and uses
 });
 test('actual remote focus graph enters the experiment and returns to settings',()=>{
  const cinema={},audio={},sidebar={};const c={coreConnectionModalOpen:false,scanModalOpen:()=>false,smsQROpen:false,confirmOpen:false,rankFilterOpen:false,playerOptionsOpen:false,detailModalOpen:false,discussionOpen:false,
- zoneOf:n=>n===cinema?'autoCinema':n===audio?'webosAudio':null,firstVisible:s=>({'.webos-audio-action':audio,'.auto-cinema-action':cinema})[s]||null,activeSidebar:()=>sidebar,selectedSidebarDisplay:()=>null};
+ zoneOf:n=>n===cinema?'autoCinema':n===audio?'webosAudio':null,firstVisible:s=>({'.webos-audio-action':audio,'.auto-cinema-action':cinema})[s]||null,activeSidebar:()=>sidebar,selectedSidebarDisplay:()=>null,selectedStandardPlayback:()=>null};
  const a=source.indexOf('  function moveFrom(');vm.runInNewContext(source.slice(a,source.indexOf('  function accountKeypadOpen(',a)),c);
  assert.equal(c.moveFrom(cinema,'down'),audio);assert.equal(c.moveFrom(audio,'up'),cinema);assert.equal(c.moveFrom(audio,'down'),sidebar);assert.equal(c.moveFrom(audio,'left'),sidebar);
 });

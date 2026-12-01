@@ -45,6 +45,8 @@ import java.util.Map;
 /** UI-thread owned player. Sources share one ExoPlayer and Surface when the player configuration is unchanged. */
 @android.annotation.SuppressLint("UnsafeOptInUsageError")
 final class PlayerBridge implements NativePlayerAdapter {
+    private static final SoftwareHevcFallbackMemory SOFTWARE_HEVC_FALLBACK_MEMORY =
+            new SoftwareHevcFallbackMemory();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final WebView web;
     private final PortraitBackdropCapture portraitBackdrop;
@@ -88,6 +90,7 @@ final class PlayerBridge implements NativePlayerAdapter {
         final boolean compatibility;
         final boolean pcmAudio;
         final boolean hardwareHevc;
+        final String videoCodec;
         final PlaybackClock clock=new PlaybackClock();
         int candidate;
         int decoderAttempt;
@@ -96,10 +99,15 @@ final class PlayerBridge implements NativePlayerAdapter {
         boolean triedSoftwareHevcFallback;
         boolean forceSoftwareHevc;
         boolean softwareFallbackNotified;
-        Session(long generation, String id, List<String> urls, Map<String,String> headers,boolean live,boolean compatibility,boolean hardwareHevc) {
+        boolean softwareFallbackPending;
+        boolean softwareDecoderInitialized;
+        Session(long generation, String id, List<String> urls, Map<String,String> headers,boolean live,boolean compatibility,
+                boolean hardwareHevc,String videoCodec,boolean forceSoftwareHevc) {
             this.generation=generation;this.id=id;this.urls=urls;this.headers=headers;this.live=live;this.compatibility=compatibility;
             pcmAudio=PlaybackCodecPolicy.pcmAudio(compatibility,live,Build.VERSION.SDK_INT);
-            this.hardwareHevc=hardwareHevc;
+            this.hardwareHevc=hardwareHevc;this.videoCodec=videoCodec;
+            this.forceSoftwareHevc=forceSoftwareHevc;
+            this.triedSoftwareHevcFallback=forceSoftwareHevc;
         }
     }
     PlayerBridge(WebView web, FrameLayout holder) {
@@ -157,7 +165,14 @@ final class PlayerBridge implements NativePlayerAdapter {
                 // installed; callbacks for the cleared item see no matching media id.
                 if(player!=null){player.setVolume(0);player.pause();player.clearMediaItems();}
                 diagnosticFields=new JSONObject();videoWidth=videoHeight=0;
-                session=new Session(++nextSessionGeneration,loadId,urls,headers,"hls".equals(data.optString("format")),"compatibility".equals(decoderMode()),hardwareHevcPreferred());
+                boolean preferHardwareHevc=hardwareHevcPreferred();
+                String videoCodec=data.optString("video_codec","");
+                if(videoCodec.length()>256)videoCodec="";
+                boolean rememberedSoftwareHevc="webview_media3".equals(BuildConfig.PLAYER_ENGINE)&&
+                        !preferHardwareHevc&&
+                        SOFTWARE_HEVC_FALLBACK_MEMORY.shouldUseSoftware(videoCodec);
+                session=new Session(++nextSessionGeneration,loadId,urls,headers,"hls".equals(data.optString("format")),
+                        "compatibility".equals(decoderMode()),preferHardwareHevc,videoCodec,rememberedSoftwareHevc);
                 String diagnosticId=data.optString("diagnostic_id","");
                 if(diagnosticId.matches("[A-Za-z0-9_-]{1,120}"))session.diagnosticId=diagnosticId;
                 session.position=PlaybackStart.positionMs(data.optDouble("start_position",0),session.live);
@@ -234,6 +249,8 @@ final class PlayerBridge implements NativePlayerAdapter {
                 try{
                     diagnosticFields.put(field,name);
                     Format video=active.getVideoFormat();
+                    if("video_decoder".equals(field)&&configuredTarget.forceSoftwareHevc&&
+                            PlaybackCodecPolicy.platformSoftware(name)) current.softwareDecoderInitialized=true;
                     if("video_decoder".equals(field)&&configuredTarget.forceSoftwareHevc&&video!=null
                             &&MimeTypes.VIDEO_H265.equals(video.sampleMimeType)&&PlaybackCodecPolicy.platformSoftware(name)){
                         diagnosticFields.put("hevc_software_retry","initialized");
@@ -271,6 +288,16 @@ final class PlayerBridge implements NativePlayerAdapter {
             @Override public void onVideoSizeChanged(VideoSize size){if(current()){videoWidth=size.width;videoHeight=size.height;pixelRatio=size.pixelWidthHeightRatio;fit();}}
             @Override public void onRenderedFirstFrame(){
                 Session current=session;if(!current())return;current.firstFrame=true;clearTimeout();
+                if(current.softwareFallbackPending&&current.softwareDecoderInitialized&&
+                        "webview_media3".equals(BuildConfig.PLAYER_ENGINE)){
+                    Format video=active.getVideoFormat();
+                    if(video!=null&&MimeTypes.VIDEO_H265.equals(video.sampleMimeType)){
+                        String actualCodec=video.codecs;
+                        if(actualCodec==null||actualCodec.trim().isEmpty())actualCodec="hvc1";
+                        if(SOFTWARE_HEVC_FALLBACK_MEMORY.rememberSuccessfulFallback(current.videoCodec,actualCodec))
+                            current.softwareFallbackPending=false;
+                    }
+                }
                 JSONObject frame = new JSONObject();
                 try { frame.put("width", videoWidth).put("height", videoHeight); } catch (Exception ignored) {}
                 // Keep audio held until the HTML cover has painted. If the
@@ -355,6 +382,7 @@ final class PlayerBridge implements NativePlayerAdapter {
         clearTimeout();
         target.triedSoftwareHevcFallback=true;
         target.forceSoftwareHevc=true;
+        target.softwareFallbackPending=true;
         target.decoderAttempt++;
         if(player!=null&&!target.live)target.position=Math.max(target.position,Math.max(0,player.getCurrentPosition()));
         // Drop data from the hardware attempt; video_decoder is populated only
@@ -405,6 +433,23 @@ final class PlayerBridge implements NativePlayerAdapter {
         }catch(Exception ignored){event(target,"error");}
     }
     @JavascriptInterface public void begin(String id){handler.post(()->{if(!destroyed){releasePlayer();markInactive();session=null;holder.setVisibility(View.GONE);}});}
+    @JavascriptInterface public void beginPreservingPlayer(String id){handler.post(()->{
+        if(destroyed)return;
+        boolean primary=PlayerRendererPolicy.primaryPlayback()||
+                PlaybackRoutePreferencePolicy.primary(engine(),isAvailable(),playbackMode());
+        if(!primary){releasePlayer();markInactive();session=null;holder.setVisibility(View.GONE);return;}
+        clearTimeout();
+        markInactive();
+        session=null;
+        if(player!=null){
+            player.setVolume(0);
+            player.pause();
+            player.clearMediaItems();
+            holder.setVisibility(View.VISIBLE);
+        }else{
+            holder.setVisibility(View.GONE);
+        }
+    });}
     @JavascriptInterface public void stop(){handler.post(()->{releasePlayer();markInactive();session=null;holder.setVisibility(View.GONE);});}
     @JavascriptInterface public void pause(){handler.post(()->{if(session!=null){session.clock.reset();session.wantsPlay=false;clearTimeout();if(player!=null)player.pause();if(session.firstFrame)event(session,"paused");}});}
     @JavascriptInterface public void setSpeed(double speed){
@@ -464,7 +509,22 @@ final class PlayerBridge implements NativePlayerAdapter {
         }catch(Exception ignored){}
     }
     @JavascriptInterface public String diagnostics(){return diagnostic;}
-    @JavascriptInterface public boolean primaryPlayback(){return PlayerRendererPolicy.primaryPlayback();}
+    @JavascriptInterface public boolean supportsPlaybackMode(){
+        return PlaybackRoutePreferencePolicy.supported(engine(),isAvailable());
+    }
+    @JavascriptInterface public String playbackMode(){
+        return PlaybackRoutePreferencePolicy.normalize(preferences.getString("playback_route","auto"));
+    }
+    @JavascriptInterface public void setPlaybackMode(String mode){
+        if(!supportsPlaybackMode()||!PlaybackRoutePreferencePolicy.valid(mode))
+            throw new IllegalArgumentException("invalid playback route");
+        if(!preferences.edit().putString("playback_route",mode).commit())
+            throw new IllegalStateException("playback route was not saved");
+    }
+    @JavascriptInterface public boolean primaryPlayback(){
+        return PlayerRendererPolicy.primaryPlayback()
+                || PlaybackRoutePreferencePolicy.primary(engine(),isAvailable(),playbackMode());
+    }
     @JavascriptInterface public String decoderMode(){return preferences.getString("decoder_mode","standard");}
     @JavascriptInterface public boolean supportsHardwareHevcPreference(){return "webview_media3".equals(engine())&&PlaybackCodecPolicy.supportsHardwareHevcPreference(Build.VERSION.SDK_INT);}
     @JavascriptInterface public boolean hardwareHevcPreferred(){return supportsHardwareHevcPreference()&&preferences.getBoolean("hevc_hardware_priority",false);}
