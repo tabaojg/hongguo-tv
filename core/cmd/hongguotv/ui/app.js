@@ -454,6 +454,7 @@
   var lastPlaybackControl = null;
   var nativeFullscreen = false;
   var desktopFullscreenRequest = Promise.resolve();
+  var desktopControlsRefresh = null;
   var fullscreenExitKeepsHidden = false;
   var playbackQuality = '';
   var playbackQualities = [];
@@ -497,6 +498,7 @@
   var webOSRangeStallFallbackMs = 8000;
   // Bounded, memory-only diagnostics. No drama IDs, titles or account data.
   window.HongguoTVPlaybackTiming = { snapshot: function () { return playbackTiming.map(function (item) { return Object.assign({}, item); }); } };
+  var media3EpisodeQueue = null;
   var episodePrefetch = HongguoEpisodePrefetch.create({
     maxRetries: window.HongguoWebOS ? 3 : 0,
     retryDelayMs: window.HongguoWebOS ? 1500 : 3000,
@@ -504,6 +506,12 @@
     maxAgeMs: window.HongguoWebOS ? 120000 : 0,
     allowRecoveredTransient5xx: !!window.HongguoWebOS,
     fullMaxAgeMs: 110 * 60 * 1000,
+    onReady: function (info, target, data, signal) {
+      if (typeof queuePreparedMedia3Episode === 'function') queuePreparedMedia3Episode(info, target, data, signal);
+    },
+    onInvalidate: function (info) {
+      if (typeof cancelMedia3EpisodeQueue === 'function') cancelMedia3EpisodeQueue(info);
+    },
     lookup: function (info, signal) {
       return getDetail(info.item, signal).then(function (detail) {
         if (!detail || detail.series_id !== info.series_id) return null;
@@ -2854,6 +2862,7 @@
   function hideControls() {
     clearTimeout(controlsTimer);
     if (!isPlaybackPage() || (typeof playbackCommandMenuOpen !== 'undefined' && playbackCommandMenuOpen) || detailModalOpen || (typeof actorWorksOpen !== 'undefined' && actorWorksOpen) || confirmOpen || playerOptionsOpen || discussionOpen || zoneOf(document.activeElement) === 'sidebar') return;
+    if (typeof desktopControlsRefresh !== 'undefined' && desktopControlsRefresh) desktopControlsRefresh.cancel();
     var wasHidden = shell.classList.contains('is-controls-hidden');
     shell.classList.add('is-controls-hidden');
     goFocus(document.getElementById('hero-feed-focus'));
@@ -3563,11 +3572,54 @@
   }
   function desktopFullscreenChanged(enabled) {
     if (!desktopShell) return;
+    var changed = nativeFullscreen !== !!enabled;
     nativeFullscreen = !!enabled;
     if (window.HongguoDesktopMini && (window.HongguoDesktopMini.isActive() || window.HongguoDesktopMini.isPending())) return;
     setCinema(enabled);
     if (!enabled && fullscreenExitKeepsHidden) hideControls();
+    else if (changed && window.HongguoDesktop.platform === 'windows') refreshDesktopPlaybackControls();
     fullscreenExitKeepsHidden = false;
+  }
+  function refreshDesktopPlaybackControls() {
+    if (!desktopShell || window.HongguoDesktop.platform !== 'windows') return;
+    var previous = desktopControlsRefresh;
+    if (previous) previous.cancel();
+    var playback = activePlayback, mini = window.HongguoDesktopMini;
+    if (!playback || mini && mini.isPending()) return;
+    var compact = !!(mini && mini.isActive()), fullscreen = nativeFullscreen;
+    var job = { timers: [], nodes: [] };
+    function current() {
+      return desktopControlsRefresh === job && activePlayback === playback && playback.generation === feedGeneration &&
+        playback.owner === accountEpoch && isPlaybackPage() && !applicationInBackground && !applicationHidden() &&
+        nativeFullscreen === fullscreen && !(mini && mini.isPending()) && !!(mini && mini.isActive()) === compact &&
+        miniPlayerState().available;
+    }
+    job.cancel = function () {
+      if (desktopControlsRefresh !== job) return;
+      job.timers.forEach(function (timer) { clearTimeout(timer); });
+      job.nodes.forEach(function (node) { node.classList.remove('is-desktop-controls-refreshing'); });
+      if (desktopControlsRefresh === job) desktopControlsRefresh = null;
+    };
+    function refresh() {
+      if (!current()) { job.cancel(); return; }
+      if (compact) { if (mini.refreshControls) mini.refreshControls(); }
+      else revealControls();
+      // A native Windows mode change can leave the controls' compositor/hit
+      // regions stale. Re-layout and briefly promote only the active controls;
+      // retain the video element, its decoder, source, time and audio state.
+      var node = document.querySelector(compact ? '.mini-player-overlay' : '.bottom-controls');
+      if (!node) return;
+      if (job.nodes.indexOf(node) < 0) job.nodes.push(node);
+      node.classList.remove('is-desktop-controls-refreshing');
+      void node.offsetHeight;
+      node.classList.add('is-desktop-controls-refreshing');
+    }
+    desktopControlsRefresh = job;
+    // Native bounds may settle after the mode response. Coalesce rapid
+    // switches and do not depend on rAF while the compositor is changing.
+    job.timers.push(setTimeout(refresh, 0));
+    job.timers.push(setTimeout(refresh, 120));
+    job.timers.push(setTimeout(job.cancel, 320));
   }
   function handleBack() {
     var current = typeof androidShell !== 'undefined' && androidShell ? remoteFocusTarget() || document.activeElement : document.activeElement;
@@ -3738,6 +3790,7 @@
     window.HongguoTV.miniPlayerCommand = miniPlayerCommand;
     window.HongguoTV.miniPlayerFocus = goFocus;
     window.HongguoTV.miniPlayerNotify = showNotice;
+    window.HongguoTV.desktopWindowModeChanged = refreshDesktopPlaybackControls;
     window.HongguoTV.miniPlayerChanged = function (enabled, cinema) {
       if (enabled) { cancelPendingAutoCinema(); closePlaybackMenuHint(); }
       else if (isPlaybackPage()) { setCinema(!!cinema); revealControls(); }
@@ -5213,6 +5266,7 @@
   }
 
   function cancelPlaybackPreparation() {
+    if (typeof cancelMedia3EpisodeQueue === 'function') cancelMedia3EpisodeQueue();
     resetNextSeasonHint();
     if (portraitBackdrop) portraitBackdrop.reset();
     clearPrefetchedEpisodeHint();
@@ -5370,6 +5424,89 @@
       }
       fallbackRangePlayback(playback);
     }, stallDelay);
+  }
+  function cancelMedia3EpisodeQueue(info) {
+    var queued = media3EpisodeQueue;
+    if (!queued || info && queued.info !== info) return;
+    media3EpisodeQueue = null;
+    if (queued.adapter && queued.adapter.cancelQueuedNext) queued.adapter.cancelQueuedNext();
+  }
+  function queuePreparedMedia3Episode(info, target, data, signal) {
+    var adapter = window.HongguoNativePlaybackAdapter, playback = activePlayback;
+    // First experiment: complete local files, same drama, manual Media3 only.
+    // The original network/preparation budget and every other route stay intact.
+    if (typeof androidShell === 'undefined' || !androidShell || !adapter || !adapter.queueNext ||
+        !adapter.primaryPlayback || !adapter.primaryPlayback() || info.prefetch_mode !== 'full' ||
+        !data || !data.path || data.mode !== 'full' || !playback || media3EpisodeQueue) return;
+    var queued = { info: info, target: target, data: data, playback: playback, adapter: adapter };
+    function current() {
+      return media3EpisodeQueue === queued && activePlayback === playback && playback.started && !playback.completed &&
+        playback.owner === accountEpoch && info.owner === accountEpoch && playback.generation === feedGeneration &&
+        info.generation === feedGeneration && target.series_id === playback.item.series_id &&
+        target.episode === playback.episode + 1 && !playback.continuationPending && !seasonSwitchRequest && !qualityPrevious &&
+        !applicationInBackground && !applicationHidden() && isPlaybackPage() && episodePrefetch.readyFor(target);
+    }
+    media3EpisodeQueue = queued;
+    if (!current()) { media3EpisodeQueue = null; return; }
+    // Check the existing file without another source lookup or download. An
+    // evicted file must fall through to the established foreground resolver.
+    fetch(data.path, signal ? { method: 'HEAD', signal: signal } : { method: 'HEAD' }).then(function (response) {
+      if (!current()) return;
+      if (!response.ok) { media3EpisodeQueue = null; return; }
+      if (!adapter.queueNext(data, {
+        accept: current,
+        transition: function (previous) { adoptQueuedMedia3Episode(queued, previous); },
+        cancelled: function () { if (media3EpisodeQueue === queued) media3EpisodeQueue = null; },
+        rejected: function () {
+          if (media3EpisodeQueue === queued) media3EpisodeQueue = null;
+          // Let the established ended handler save completion and either
+          // continue now or defer while backgrounded. Manual selections win.
+          return activePlayback === playback && playback.owner === accountEpoch &&
+            playback.generation === feedGeneration && isPlaybackPage();
+        },
+        failed: function () {
+          media3EpisodeQueue = null;
+          if (playback.owner === accountEpoch && isPlaybackPage()) playFeedItem(feedIndex, target.episode, 0);
+        }
+      })) media3EpisodeQueue = null;
+    }).catch(function () { if (media3EpisodeQueue === queued) media3EpisodeQueue = null; });
+  }
+  function adoptQueuedMedia3Episode(queued, previous) {
+    var old = queued.playback, target = queued.target, data = queued.data;
+    var handoff = episodePrefetch.consume(target);
+    media3EpisodeQueue = null;
+    if (typeof watchStatisticsCollector !== 'undefined' && watchStatisticsCollector) watchStatisticsCollector.stop(false);
+    old.completed = true;
+    var duration = Number(previous.duration) || 0;
+    changeLibrary({ action: 'progress', drama: basicDrama(old.item), episode: old.episode, video_id: old.vid,
+      position: duration > 0 ? duration : Math.max(0, Number(previous.position) || 0), duration: Math.max(0, duration), completed: true }, true);
+    interruptPlaybackPresentation(old);
+    resetNextSeasonHint();
+    clearRangeStallTimer();
+    resetDanmaku();
+    if (portraitBackdrop) portraitBackdrop.reset();
+    var at = Date.now(), generation = ++feedGeneration;
+    ++continuationGeneration;
+    var item = Object.assign({}, old.item, { start_episode: target.episode, vid: target.vid });
+    activePlayback = { item: item, episode: target.episode, vid: target.vid, position: 0, generation: generation,
+      owner: accountEpoch, started: false, stableSince: 0, lastWrite: 0, completed: false,
+      episodeCoverAllowed: false, preserveNativeTransition: true, endedPending: false,
+      pauseStartedAt: 0, resumeAfterPauseRequested: false, longPauseMediaError: false,
+      autoRecommendation: old.autoRecommendation, autoRecommendationRecorded: old.autoRecommendationRecorded,
+      orientationContext: old.orientationContext, orientationChecked: true,
+      mode: data.mode, rangeFallback: data.range_fallback || '', rangeFallbackAttempted: false,
+      videoWidth: Number(data.video_width) || 0, videoHeight: Number(data.video_height) || 0, recoveryAttempts: 0,
+      timing: { episode: target.episode, automatic_next: true, native_queue: true, prefetch_mode: 'full',
+        started_at: at, ready_at: at, prefetch_ms: handoff && handoff.timing ? handoff.timing.ready_at - handoff.timing.started_at : null,
+        handoff_wait_ms: 0, foreground_resolve_ms: null, prepared_before_switch: true, reported: false } };
+    playbackRequest = { index: feedIndex, episode: target.episode, position: 0, vid: target.vid,
+      series_id: item.series_id, owner: accountEpoch, generation: generation };
+    bindPlaybackPresentation(activePlayback, data.path);
+    playbackQuality = data.quality || ''; playbackQualities = data.qualities || [];
+    setFeatured(item, false, 'refresh');
+    updateDetailProgress(); updateSeriesRows(); updatePlaybackControls();
+    // No src/load/play calls, cover, audio hold, focus change or controls timer.
+    // The ordinary native frame/playing callbacks confirm the new episode.
   }
   function maybePrefetchNextEpisode(video) {
     var playback = activePlayback;
@@ -5707,11 +5844,13 @@
     // black cover reach the compositor before touching Android's video layer.
     // This is a paint boundary, not a fixed loading-duration timer.
     return new Promise(function (resolve) {
-      var frame = 0, finished = false;
+      var linuxFallback = typeof desktopShell !== 'undefined' && desktopShell && window.HongguoDesktop && window.HongguoDesktop.platform === 'linux';
+      var frame = 0, timer = null, finished = false;
       function finish(value) {
         if (finished) return;
         finished = true;
-        if (frame) cancelAnimationFrame(frame);
+        if (timer !== null) { clearTimeout(timer); timer = null; }
+        if (frame) { cancelAnimationFrame(frame); frame = 0; }
         if (signal) signal.removeEventListener('abort', abort);
         resolve(value);
       }
@@ -5719,7 +5858,12 @@
       function current() { return generation === feedGeneration && !applicationInBackground && !applicationHidden() && !(signal && signal.aborted); }
       if (!current()) { finish(false); return; }
       if (signal) signal.addEventListener('abort', abort);
+      // Keep the two-frame paint boundary on every platform. Only Linux needs
+      // a bounded fallback when WebKitGTK throttles or pauses rAF while the
+      // window is unfocused, occluded, or switching episodes.
+      if (linuxFallback) timer = setTimeout(function () { finish(current()); }, 200);
       frame = requestAnimationFrame(function () {
+        if (finished) return;
         if (!current()) { finish(false); return; }
         frame = requestAnimationFrame(function () { finish(current()); });
       });
@@ -5852,6 +5996,7 @@
       timing.video_start_ms = Math.max(0, Date.now() - timing.ready_at);
       timing.total_ms = Math.max(0, Date.now() - timing.started_at);
       playbackTiming.push({ episode: timing.episode, automatic_next: timing.automatic_next, prefetch_mode: timing.prefetch_mode, prefetch_ms: timing.prefetch_ms,
+        native_queue: !!timing.native_queue,
         handoff_wait_ms: timing.handoff_wait_ms, foreground_resolve_ms: timing.foreground_resolve_ms,
         prepared_before_switch: timing.prepared_before_switch,
         source_ready_ms: Math.max(0, timing.ready_at - timing.started_at),
