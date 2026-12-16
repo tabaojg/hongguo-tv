@@ -1147,3 +1147,21 @@ test('app declares the swap before an episode switch and cancels it when playbac
   assert.match(appSource,
     /HongguoNativePlaybackAdapter\.releaseSwapRetention\(\);\n    \}\n    document\.getElementById\('hero-video'\)\.pause\(\);/);
 });
+
+test('a slow same-series source keeps the retained Media3 player until the new source loads', async () => {
+  const f = fixture('media3');
+  const video = f.document.getElementById('hero-video');
+  const adapter = f.context.window.HongguoNativePlaybackAdapter;
+  activateNative(f);
+  const begins = f.bridge.begins;
+  assert.equal(adapter.retainPlayerForSwap(), true);
+  f.clock.advance(5900);
+  assert.equal(f.bridge.begins, begins, 'a preparation longer than 5s must not rebuild the player');
+  assert.equal(adapter.renewSwapRetention(), true, 'the retain window can be refreshed at the source boundary');
+  video.src = '/media/episode-2.mp4';
+  video.load();
+  assert.equal(f.bridge.preservedBegins, 1, 'the live player receives the next source');
+  assert.equal(f.bridge.begins, begins, 'attaching the next source must not release the player');
+  f.clock.advance(10000);
+  assert.equal(f.bridge.begins, begins, 'the watchdog stays cancelled after the source is attached');
+});

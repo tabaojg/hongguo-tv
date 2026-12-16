@@ -131,16 +131,24 @@
   if (primaryNative) { usingNative = true; document.documentElement.classList.add('native-playback'); }
 
   function isNative() { return nativeEnabled && usingNative; }
-  // Same-series episode switches can hand the next URL to the live Media3
-  // player instead of rebuilding it. A bounded watchdog releases a player
-  // whose promised next source never arrives, so a paused surface cannot be
-  // left behind. This mirrors the explicit retain/release API used by app.js.
+  // Same-series episode switches hand the next URL to the live Media3 player
+  // instead of rebuilding it. Detail + play/info preparation can take longer
+  // than a fixed short window on a real TV, so the retain window is renewed
+  // while the switch is still in progress and capped at a hard maximum.
+  // Reaching proxy.load() ends the retain and keeps the live player for
+  // beginPreservingPlayer(); only an abandoned switch reaches the watchdog.
   var SWAP_RETAIN_MS = 5000;
+  var SWAP_RENEW_MS = 1500;
+  var SWAP_RETAIN_MAX_MS = 20000;
   var swapRetainUntil = 0;
+  var swapRetainStartedAt = 0;
   var swapRetainTimer = null;
+  var swapRenewTimer = null;
   function endSwapRetain() {
     swapRetainUntil = 0;
+    swapRetainStartedAt = 0;
     if (swapRetainTimer !== null) { clearTimeout(swapRetainTimer); swapRetainTimer = null; }
+    if (swapRenewTimer !== null) { clearTimeout(swapRenewTimer); swapRenewTimer = null; }
   }
   function armSwapWatchdog() {
     if (swapRetainTimer !== null) clearTimeout(swapRetainTimer);
@@ -157,6 +165,22 @@
       try { bridge.begin(loadId); } catch (ignoredBegin) {}
       dispatch('emptied');
     }, SWAP_RETAIN_MS);
+  }
+  function renewSwapRetention() {
+    if (!swapRetainUntil || !swapRetainStartedAt) return false;
+    var elapsed = now() - swapRetainStartedAt;
+    if (elapsed < 0 || elapsed >= SWAP_RETAIN_MAX_MS) return false;
+    swapRetainUntil = now() + SWAP_RETAIN_MS;
+    armSwapWatchdog();
+    return true;
+  }
+  function scheduleSwapRenew() {
+    if (swapRenewTimer !== null) clearTimeout(swapRenewTimer);
+    swapRenewTimer = setTimeout(function () {
+      swapRenewTimer = null;
+      if (!renewSwapRetention()) return;
+      scheduleSwapRenew();
+    }, SWAP_RENEW_MS);
   }
   function domHasFrame() {
     return Number(domVideo.videoWidth) > 0 && Number(domVideo.videoHeight) > 0 && Number(domVideo.readyState) >= 2;
@@ -545,6 +569,9 @@
         retainedSwap ||
         (primaryMedia3 && state.source &&
           (preserveNativePlayerForLoad || preserveNativePlayerNextSource)));
+      // The promised source has arrived. Stop renewing/timeout timers now;
+      // preservePlayer above still hands this load to beginPreservingPlayer().
+      if (retainedSwap) endSwapRetain();
       preserveNativePlayerNextSource = false;
       preserveNativePlayerForLoad = false;
       beginNativeSource(loadId, preservePlayer);
@@ -758,15 +785,19 @@
       return true;
     },
     // app.js declares a same-series episode swap through these two methods.
-    // They drive the same preserve flag above plus a bounded watchdog so a
-    // stalled switch releases the player instead of leaving a paused surface.
+    // They drive the same preserve flag above plus a renewable, bounded
+    // watchdog so a slow but live switch keeps the player and only a stalled
+    // switch releases it instead of leaving a paused surface.
     retainPlayerForSwap: function () {
       if (!primaryMedia3 || !isNative()) return false;
       preserveNativePlayerNextSource = true;
-      swapRetainUntil = now() + SWAP_RETAIN_MS;
+      swapRetainStartedAt = now();
+      swapRetainUntil = swapRetainStartedAt + SWAP_RETAIN_MS;
       armSwapWatchdog();
+      scheduleSwapRenew();
       return true;
     },
+    renewSwapRetention: renewSwapRetention,
     releaseSwapRetention: function () {
       var had = !!swapRetainUntil;
       endSwapRetain();

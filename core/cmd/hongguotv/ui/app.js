@@ -6339,6 +6339,10 @@
           activePlayback.videoWidth = Number(data.video_width) || 0;
           activePlayback.videoHeight = Number(data.video_height) || 0;
           bindPlaybackPresentation(activePlayback, data.path);
+          // A slow detail/play-info request can outlast the native player's
+          // initial swap watchdog. Refresh the retain window at the source
+          // boundary; proxy.load() ends it once the source is attached.
+          if (nativeAdapter && typeof nativeAdapter.renewSwapRetention === 'function') nativeAdapter.renewSwapRetention();
           if (preserveMedia3PlayerForEpisodeSwitch && nativeAdapter &&
               typeof nativeAdapter.preservePlayerForNextSource === 'function') {
             nativeAdapter.preservePlayerForNextSource();
