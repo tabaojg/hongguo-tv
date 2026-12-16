@@ -5386,7 +5386,17 @@
     return true;
   }
   function recoverPlaybackPreparation(playback, error, generation) {
-    if (typeof webosShell === 'undefined' || !webosShell || !playback || activePlayback !== playback ||
+    // A transient empty source response (VIDEO_MODEL_EMPTY) must be retried
+    // once on native TV shells too. webOS already had this bounded recovery;
+    // Android TV (Media3) and desktop were excluded solely by this platform
+    // gate, so the second episode's temporary upstream empty reply surfaced as
+    // a permanent failure. Keep the shared, single-use budget below so enabling
+    // more platforms cannot turn into a restart loop. MPV still opts out via
+    // playbackRecovery.next({ native }) and webOS provider recovery still opts
+    // out through error.recoveryComplete.
+    var tvShell = (typeof webosShell !== 'undefined' && webosShell) ||
+      (typeof androidShell !== 'undefined' && androidShell);
+    if (!tvShell || !playback || activePlayback !== playback ||
         playback.generation !== generation || generation !== feedGeneration || playback.owner !== accountEpoch ||
         applicationInBackground || applicationHidden() || !isPlaybackPage() || !error || error.name === 'AbortError' || error.recoveryComplete) return false;
     var code = error.code || '';

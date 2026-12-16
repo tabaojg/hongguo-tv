@@ -112,3 +112,28 @@ test('preparation recovery rejects permanent errors, cancelled/stale/background 
     assert.equal(f.c.recoverPlaybackPreparation(f.playback, { code: 'VIDEO_MODEL_EMPTY' }, 5), false); assert.equal(f.calls.length, 0);
   }
 });
+
+
+test('an Android TV source failure refreshes once at the pending episode position', () => {
+  const f = recoveryFixture();
+  f.c.webosShell = false;
+  f.c.androidShell = true;
+  f.c.playbackEngineName = () => 'media3';
+  const error = { code: 'VIDEO_MODEL_EMPTY', status: 502 };
+  assert.equal(f.c.recoverPlaybackPreparation(f.playback, error, 5), true);
+  assert.deepEqual(f.calls[0].slice(0, 3), [0, 2, 0]);
+  assert.equal(f.c.recoverPlaybackPreparation(f.playback, error, 5), false, 'one shared recovery budget');
+});
+
+test('native TV recovery still rejects already-recovered, aborted and permanent failures', () => {
+  for (const shell of ['webosShell', 'androidShell']) {
+    for (const error of [{ code: 'VIDEO_MODEL_EMPTY', recoveryComplete: true }, { code: 'VIDEO_MODEL_EMPTY', name: 'AbortError' },
+      { code: 'VIDEO_MODEL_HTTP', status: 403 }, { code: 'PROVIDER_ERROR', status: 400 }]) {
+      const f = recoveryFixture();
+      f.c.webosShell = shell === 'webosShell';
+      f.c.androidShell = shell === 'androidShell';
+      assert.equal(f.c.recoverPlaybackPreparation(f.playback, error, 5), false, shell);
+      assert.equal(f.calls.length, 0);
+    }
+  }
+});
