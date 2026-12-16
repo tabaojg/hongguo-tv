@@ -2,7 +2,7 @@ plugins {
     id "com.android.application"
 }
 
-def appVersion = "2.1.5"
+def appVersion = "0.2.215"
 def android5Compat = providers.gradleProperty("android5Compat").orNull == "true"
 def mpvVersionCode = 215
 def coreVersion = System.getenv("HONGGUO_CORE_VERSION") ?: "${appVersion}-dev"
