@@ -1,6 +1,15 @@
 (function () {
   'use strict';
 
+  // Reusing the live Media3 player across same-series episodes repeatedly
+  // failed on real Android TV boxes: play/info returned a source (ready in
+  // ~1.5s) but ExoPlayer stayed uninitialised (R0/N0, no media request) and
+  // the loading layer never cleared. Episode 1, which builds a fresh player,
+  // always worked. Route every episode switch through that same fresh-load
+  // path instead. Kept as a flag so the optimisation can be re-enabled once
+  // the native handoff is proven reliable on those devices.
+  var PRESERVE_MEDIA3_ACROSS_EPISODES = false;
+
   // TV remote buttons are routed by semantic zones. A geometry-only algorithm
   // can jump from the sidebar to a right-side action just because it is close
   // on screen, which is especially confusing on a TV.
@@ -6151,7 +6160,8 @@
     // rebuilding them is what made the first moment of the next episode look
     // like the remote's pause key had been pressed.
     var switchAdapter = typeof window !== 'undefined' ? window.HongguoNativePlaybackAdapter : null;
-    if (sameSeries && nativeAtSwitch && switchAdapter && typeof switchAdapter.retainPlayerForSwap === 'function') switchAdapter.retainPlayerForSwap();
+    var preserveAcrossEpisodes = typeof PRESERVE_MEDIA3_ACROSS_EPISODES !== 'undefined' && PRESERVE_MEDIA3_ACROSS_EPISODES;
+    if (preserveAcrossEpisodes && sameSeries && nativeAtSwitch && switchAdapter && typeof switchAdapter.retainPlayerForSwap === 'function') switchAdapter.retainPlayerForSwap();
     var fastContinuation = !!(continuation && continuation.completed && canContinuePlayback(continuation) &&
       continuation.owner === accountEpoch && continuation.item.series_id === item.series_id &&
       forcedEpisode === continuation.episode + 1 && forcedPosition === 0 && libraryLoaded);
@@ -6180,7 +6190,7 @@
     var video = document.getElementById('hero-video');
     var placeholder = document.getElementById('hero-placeholder');
     var nativeAdapter = typeof window !== 'undefined' ? window.HongguoNativePlaybackAdapter : null;
-    var preserveMedia3PlayerForEpisodeSwitch = !!(sameSeries && nativeAtSwitch &&
+    var preserveMedia3PlayerForEpisodeSwitch = !!(preserveAcrossEpisodes && sameSeries && nativeAtSwitch &&
       nativeAdapter && typeof nativeAdapter.primaryPlayback === 'function' && nativeAdapter.primaryPlayback());
     var mpvTransition = sameSeries && nativeAtSwitch && playbackEngineName() === 'mpv' && mpvInPlaceReplaceAvailable();
     var keepRangeFrame = sameSeries && playbackMode === 'range' && !!video.getAttribute('src') &&

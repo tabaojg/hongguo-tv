@@ -1141,9 +1141,10 @@ test('only the primary Media3 engine retains the player across an episode swap',
   }
 });
 
-test('app declares the swap before an episode switch and cancels it when playback is left', () => {
+test('app keeps player reuse behind a disabled flag and cancels retention when playback is left', () => {
+  assert.match(appSource, /var PRESERVE_MEDIA3_ACROSS_EPISODES = false;/);
   assert.match(appSource,
-    /if \(sameSeries && nativeAtSwitch && switchAdapter && typeof switchAdapter\.retainPlayerForSwap === 'function'\) switchAdapter\.retainPlayerForSwap\(\);/);
+    /if \(preserveAcrossEpisodes && sameSeries && nativeAtSwitch && switchAdapter && typeof switchAdapter\.retainPlayerForSwap === 'function'\) switchAdapter\.retainPlayerForSwap\(\);/);
   assert.match(appSource,
     /HongguoNativePlaybackAdapter\.releaseSwapRetention\(\);\n    \}\n    document\.getElementById\('hero-video'\)\.pause\(\);/);
 });

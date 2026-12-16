@@ -8,7 +8,7 @@ const source = fs.readFileSync(require.resolve('../core/cmd/hongguotv/ui/app.js'
 const slice = (a,b) => source.slice(source.indexOf('  function '+a+'('), source.indexOf('  function '+b+'('));
 const tick = () => new Promise(r=>setImmediate(r));
 function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}}
-function fixture({failWrite=false,ready=true,engine='standard',sourceGate=null,detailGate=null,captureFailure=false,native=false,prefetchReady=false,webos=false,sourceReplies=null,inPlace=true,platform=''}={}) {
+function fixture({failWrite=false,ready=true,engine='standard',sourceGate=null,detailGate=null,captureFailure=false,native=false,prefetchReady=false,webos=false,sourceReplies=null,inPlace=true,platform='',preserveMedia3=false}={}) {
   const gate=deferred(), calls=[], resolverURLs=[], writes=[], notices=[], frames=new Map(), handlers={}, timers=[];let frameID=0;
   function classes(...initial){const names=new Set(initial);return {add(...x){x.forEach(n=>names.add(n))},remove(...x){x.forEach(n=>names.delete(n))},contains(n){return names.has(n)},toggle(n,on){if(on)names.add(n);else names.delete(n)},names}}
   const hero={classList:classes('is-feed'),style:{}};
@@ -25,6 +25,7 @@ function fixture({failWrite=false,ready=true,engine='standard',sourceGate=null,d
     desktopShell:['linux','windows','darwin','preview'].includes(platform),
     window:{HongguoDesktop:{platform,background:false}},
     engine,video,calls,resolverURLs,writes,notices,gate,detailGate,document,uiText,webosShell:webos,shell:{classList:classes()},
+    PRESERVE_MEDIA3_ACROSS_EPISODES:preserveMedia3,
     apiError(payload,status,key,fallback){return payload&&(payload.error||payload.message)||fallback||('HTTP '+status)},
     fetch:async(url,options)=>{
       assert.equal(url,'/api/v1/library');const change=JSON.parse(options.body);calls.push('history:'+change.episode);writes.push(change);
@@ -418,8 +419,8 @@ test('an ID-only home launch carries resolved content_type into next-episode pre
   assert.equal(f.video.src,'/media/home-prefetched.mp4');
   assert.equal(f.resolverURLs.length,0,'the matching prefetch avoids a foreground resolver request');
 });
-test('same-series primary Media3 switches skip the intermediate source teardown',async()=>{
-  const f=fixture({native:true});
+test('same-series primary Media3 switches skip the intermediate source teardown when reuse is enabled',async()=>{
+  const f=fixture({native:true,preserveMedia3:true});
   f.gate.resolve();
   f.video.src='/media/current.mp4';f.c.activePlayback.started=true;
   let preserved=false;
@@ -429,6 +430,18 @@ test('same-series primary Media3 switches skip the intermediate source teardown'
   assert.equal(f.video.src,'/media/next.mp4');
   assert.equal(f.calls.filter(value=>value==='load').length,1,'only the new source is loaded');
   assert.equal(preserved,true,'the new source requests reuse of the existing Media3 player/surface');
+});
+test('same-series primary Media3 switches use a fresh full load by default',async()=>{
+  const f=fixture({native:true});
+  f.gate.resolve();
+  f.video.src='/media/current.mp4';f.c.activePlayback.started=true;
+  let preserved=false;
+  f.c.window.HongguoNativePlaybackAdapter={primaryPlayback:()=>true,preservePlayerForNextSource(){preserved=true;return true}};
+  f.c.playFeedItem(0,2,0);
+  await settlePlayback(f,20);
+  assert.equal(f.video.src,'/media/next.mp4');
+  assert.equal(f.calls.filter(value=>value==='load').length,2,'the intermediate teardown load and the new source load both run');
+  assert.equal(preserved,false,'the reused-player fast path is disabled on real Android TV boxes');
 });
 test('webOS automatic continuation recovers a temporary source failure without a retry click', async () => {
   const error = Object.assign(new Error('temporary source failure'), { code: 'VIDEO_MODEL_EMPTY', status: 502 });
