@@ -4832,7 +4832,18 @@
     if (pending[item.series_id]) return pending[item.series_id];
     var contentType = String(item.content_type || '') === '1003' ? '&content_type=1003' : '';
     var request = fetch('/api/v1/series/detail?series_id=' + encodeURIComponent(item.series_id) + contentType, signal ? { signal: signal } : undefined)
-      .then(function (response) { if (!response.ok) throw new Error(uiText('ui.detailHttp', '详情 HTTP {status}', { status: response.status })); return response.json(); })
+      .then(function (response) {
+        if (!response.ok) {
+          // The core server writes the real upstream failure into the 502
+          // body as {ok:false,error:"..."}. Surface it instead of hiding it
+          // behind a bare status so episode switches can report the cause.
+          return response.json().then(function (body) {
+            var detail = body && (body.error || body.message);
+            throw new Error(detail ? String(detail) : uiText('ui.detailHttp', '详情 HTTP {status}', { status: response.status }));
+          }, function () { throw new Error(uiText('ui.detailHttp', '详情 HTTP {status}', { status: response.status })); });
+        }
+        return response.json();
+      })
       .then(function (payload) {
         if (!payload.ok || !payload.data) throw new Error(apiError(payload, 200, 'ui.detailInvalid', '详情响应无效'));
         var keys = Object.keys(detailCache);

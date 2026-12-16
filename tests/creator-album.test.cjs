@@ -44,7 +44,7 @@ test('shared UI requests album details, preserves history identity and maps ever
 test('detail 502 falls back to the feed directory and shares an in-flight request', async () => {
  let calls=0;
  const c={detailCache:{},Promise,uiText:(key,fallback)=>fallback,
-  fetch:async()=>{calls++;return {ok:false,status:502}}};
+  fetch:async()=>{calls++;return {ok:false,status:502,json:async()=>({ok:false,error:'分集目录不完整或身份不一致，请重试'})}}};
  vm.createContext(c);vm.runInContext(fn('getDetail'),c);
  const item={series_id:'9001',vid_list:['111','222','333'],episode_count:3};
  const detail=await c.getDetail(item);
@@ -58,4 +58,14 @@ test('detail 502 falls back to the feed directory and shares an in-flight reques
  assert.equal(first,second,'concurrent episode switches share one directory request');
  await Promise.all([first,second]);
  assert.equal(calls,2);
+});
+test('detail 502 without a local directory surfaces the real server error text', async () => {
+ const c={detailCache:{},Promise,uiText:(key,fallback,args)=>args&&args.status?fallback.replace('{status}',args.status):fallback,
+  fetch:async()=>({ok:false,status:502,json:async()=>({ok:false,error:'红果账号服务连接失败，请稍后重试'})})};
+ vm.createContext(c);vm.runInContext(fn('getDetail'),c);
+ await assert.rejects(()=>c.getDetail({series_id:'9003'}),/红果账号服务连接失败，请稍后重试/);
+ const bare={detailCache:{},Promise,uiText:(key,fallback,args)=>args&&args.status?fallback.replace('{status}',args.status):fallback,
+  fetch:async()=>({ok:false,status:503,json:async()=>{throw new Error('not json')}})};
+ vm.createContext(bare);vm.runInContext(fn('getDetail'),bare);
+ await assert.rejects(()=>bare.getDetail({series_id:'9004'}),/详情 HTTP 503/);
 });

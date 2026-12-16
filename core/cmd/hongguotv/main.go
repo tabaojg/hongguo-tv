@@ -314,7 +314,8 @@ func (s *server) seriesDetail(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("content_type") == creatorAlbumContentType {
 		result, err = s.accounts.CreatorAlbumDetail(r.Context(), seriesID)
 	} else {
-		result, err = s.hongguo.SeriesDetail(r.Context(), seriesID)
+		identity := s.accounts.deviceIdentity()
+		result, err = s.hongguo.seriesDetailWithIdentity(r.Context(), seriesID, &identity)
 	}
 	if errors.Is(err, errAccountChanged) {
 		writeError(w, http.StatusConflict, err.Error())

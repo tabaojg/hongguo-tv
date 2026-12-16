@@ -28,6 +28,24 @@ func completeSeriesDirectory(d Drama) bool {
 }
 
 func (c *hongguoClient) SeriesDetail(ctx context.Context, seriesID string) (SeriesDetailResult, error) {
+	return c.seriesDetailWithIdentity(ctx, seriesID, nil)
+}
+
+// detailPreload requests the public App episode directory with the given
+// identity. Keeping this in one place lets the caller retry with a different
+// device identity when the anonymous request is rejected upstream.
+func (c *hongguoClient) detailPreload(ctx context.Context, session accountSession, body map[string]any) (map[string]any, error) {
+	client := newPassportClient(session)
+	client.base = c.apiBase
+	client.http.Transport = c.httpClient.Transport
+	return client.cloudJSON(ctx, seriesDetailPreloadPath, http.MethodPost, nil, body)
+}
+
+// seriesDetailWithIdentity accepts an optional registered account session. The
+// public directory still starts from an independent anonymous identity; the
+// registered device is used only as a bounded retry because upstream may reject
+// freshly generated device ids. Login cookies and tokens are never borrowed.
+func (c *hongguoClient) seriesDetailWithIdentity(ctx context.Context, seriesID string, registered *accountSession) (SeriesDetailResult, error) {
 	if !validID(seriesID) || seriesID == "0" {
 		return SeriesDetailResult{}, errors.New("series_id 无效")
 	}
@@ -45,15 +63,19 @@ func (c *hongguoClient) SeriesDetail(ctx context.Context, seriesID string) (Seri
 	if webErr == nil && completeSeriesDirectory(web.Drama) {
 		return web, nil
 	}
-	// Public metadata uses an independent anonymous identity. Do not borrow
-	// account cookies or consume an identity belonging to playback resolution.
-	client := newPassportClient(accountSession{DeviceID: miniReelRandomID(), InstallID: miniReelRandomID(), Cookies: map[string]string{}})
-	client.base = c.apiBase
-	client.http.Transport = c.httpClient.Transport
-	payload, err := client.cloudJSON(ctx, "/novel/player/multi_video_detail/preload/v1", http.MethodPost, nil, map[string]any{
+	// Public metadata starts from an independent anonymous identity. Do not
+	// borrow account cookies or consume an identity belonging to playback
+	// resolution. If the anonymous device is rejected upstream, retry once with
+	// the registered device identity (device id / install id only).
+	body := map[string]any{
 		"dr_scene": "preload", "series_id": seriesID,
 		"biz_param": map[string]any{"detail_page_version": 0, "disable_digg_stat": false, "disable_video_relate_book": false, "need_all_video_definition": false, "need_mp4_align": false, "source": 7, "use_os_player": false, "use_server_dns": false},
-	})
+	}
+	payload, err := c.detailPreload(ctx, accountSession{DeviceID: miniReelRandomID(), InstallID: miniReelRandomID(), Cookies: map[string]string{}}, body)
+	if err != nil && registered != nil && ctx.Err() == nil {
+		retry := accountSession{DeviceID: registered.DeviceID, InstallID: registered.InstallID, Cookies: map[string]string{}, Device: registered.Device}
+		payload, err = c.detailPreload(ctx, retry, body)
+	}
 	if err != nil {
 		return SeriesDetailResult{}, err
 	}

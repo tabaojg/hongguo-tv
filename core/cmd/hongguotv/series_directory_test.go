@@ -252,3 +252,49 @@ func TestSeriesDirectoryCancellationStopsFallback(t *testing.T) {
 		})
 	}
 }
+
+
+func TestSeriesDetailRetriesWithRegisteredDeviceIdentity(t *testing.T) {
+	const registeredDevice = "7000000000000000001"
+	fixture, err := os.ReadFile("testdata/series-directory.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seenDevices := make(chan string, 4)
+	var preloadReads atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/detail" {
+			io.WriteString(w, directoryWebPage([]string{"v1_preview"}))
+			return
+		}
+		if strings.Contains(r.URL.Path, "preload") {
+			n := preloadReads.Add(1)
+			seenDevices <- r.URL.Query().Get("device_id")
+			if n == 1 {
+				w.WriteHeader(http.StatusOK) // anonymous identity rejected with an empty body
+				return
+			}
+			io.WriteString(w, string(fixture))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer s.Close()
+	c := newHongguoClient()
+	c.webBase, c.apiBase, c.httpClient = s.URL, s.URL, s.Client()
+	registered := accountSession{DeviceID: registeredDevice, InstallID: "7000000000000000002", Cookies: map[string]string{"sessionid": "must-not-leak"}}
+	d, err := c.seriesDetailWithIdentity(context.Background(), directoryFixtureID, &registered)
+	if err != nil || len(d.VidList) != 5 {
+		t.Fatalf("registered retry failed: %v count=%d", err, len(d.VidList))
+	}
+	if preloadReads.Load() != 2 {
+		t.Fatalf("expected anonymous then registered preload, got %d", preloadReads.Load())
+	}
+	first, second := <-seenDevices, <-seenDevices
+	if first == registeredDevice {
+		t.Fatalf("anonymous request reused the registered device id: %s", first)
+	}
+	if second != registeredDevice {
+		t.Fatalf("registered device id not used on retry: %s", second)
+	}
+}

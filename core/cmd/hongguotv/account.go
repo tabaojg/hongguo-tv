@@ -579,6 +579,22 @@ func (m *accountManager) finishAccountSession(ctx context.Context, g uint64, ses
 }
 func urlValues(k, v string) url.Values { return url.Values{k: {v}} }
 
+// deviceIdentity returns a copy of the registered device identity without any
+// login cookie or token. Callers may use it for public metadata requests that
+// need a stable device id but must not borrow the account's authenticated
+// session.
+func (m *accountManager) deviceIdentity() accountSession {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return accountSession{
+		DeviceID:   m.disk.Session.DeviceID,
+		InstallID:  m.disk.Session.InstallID,
+		Device:     m.disk.Session.Device,
+		Registered: m.disk.Session.Registered,
+		Cookies:    map[string]string{},
+	}
+}
+
 func (m *accountManager) logout() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
