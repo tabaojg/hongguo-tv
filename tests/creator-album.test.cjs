@@ -41,3 +41,21 @@ test('shared UI requests album details, preserves history identity and maps ever
  await c.getDetail({series_id:'123',content_type:'1004'});assert.equal(calls[1].url,'/api/v1/series/detail?series_id=123');
  for(const type of ['1004','1','1001','',null])assert.equal(c.playbackContentType({content_type:type}),type||'');
 });
+test('detail 502 falls back to the feed directory and shares an in-flight request', async () => {
+ let calls=0;
+ const c={detailCache:{},Promise,uiText:(key,fallback)=>fallback,
+  fetch:async()=>{calls++;return {ok:false,status:502}}};
+ vm.createContext(c);vm.runInContext(fn('getDetail'),c);
+ const item={series_id:'9001',vid_list:['111','222','333'],episode_count:3};
+ const detail=await c.getDetail(item);
+ assert.equal(detail.series_id,'9001');
+ assert.deepEqual(detail.vid_list,['111','222','333']);
+ assert.equal(detail.episode_count,3);
+ await c.getDetail(item);
+ assert.equal(calls,1,'the fallback directory is cached like a successful response');
+ const concurrent={series_id:'9002',vid_list:['444','555']};
+ const first=c.getDetail(concurrent),second=c.getDetail(concurrent);
+ assert.equal(first,second,'concurrent episode switches share one directory request');
+ await Promise.all([first,second]);
+ assert.equal(calls,2);
+});

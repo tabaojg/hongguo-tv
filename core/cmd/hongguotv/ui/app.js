@@ -4816,8 +4816,13 @@
 
   function getDetail(item, signal) {
     if (detailCache[item.series_id]) return Promise.resolve(detailCache[item.series_id]);
+    // Reuse an in-flight directory request. The first episode often starts
+    // from a feed card without consulting the detail API; warming it in the
+    // background must not cause a second upstream call at episode switch.
+    var pending = getDetail.pending || (getDetail.pending = {});
+    if (pending[item.series_id]) return pending[item.series_id];
     var contentType = String(item.content_type || '') === '1003' ? '&content_type=1003' : '';
-    return fetch('/api/v1/series/detail?series_id=' + encodeURIComponent(item.series_id) + contentType, signal ? { signal: signal } : undefined)
+    var request = fetch('/api/v1/series/detail?series_id=' + encodeURIComponent(item.series_id) + contentType, signal ? { signal: signal } : undefined)
       .then(function (response) { if (!response.ok) throw new Error(uiText('ui.detailHttp', '详情 HTTP {status}', { status: response.status })); return response.json(); })
       .then(function (payload) {
         if (!payload.ok || !payload.data) throw new Error(apiError(payload, 200, 'ui.detailInvalid', '详情响应无效'));
@@ -4825,7 +4830,21 @@
         if (keys.length >= 24) delete detailCache[keys[0]];
         detailCache[item.series_id] = payload.data;
         return payload.data;
+      })
+      .catch(function (error) {
+        if (error && error.name === 'AbortError') throw error;
+        // An upstream 502 must not strand an episode switch when the feed
+        // card already carries a complete, ordered video directory.
+        var list = item.vid_list && item.vid_list.filter(function (vid) { return /^[1-9][0-9]{0,31}$/.test(String(vid)); });
+        if (!list || !list.length) throw error;
+        var fallback = Object.assign({}, item, { vid_list: list,
+          episode_count: Number(item.episode_count) > 0 ? Number(item.episode_count) : list.length });
+        detailCache[item.series_id] = fallback;
+        return fallback;
       });
+    pending[item.series_id] = request;
+    request.then(function () { delete pending[item.series_id]; }, function () { delete pending[item.series_id]; });
+    return request;
   }
 
   function saveProgress(force, completed) {
