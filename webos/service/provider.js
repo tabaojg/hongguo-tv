@@ -928,7 +928,17 @@
         return optionsFromEnvelope(vid,envelope,current.signal,'video_model',report);
       }).catch(function(error){
         if(attempt===1 && error.code==='VIDEO_MODEL_EMPTY' && error.videoModel.http_status===200 && !current.signal.aborted){
-          return registeredSingleIdentity.refreshAfterEmpty(device,current.signal).then(function(fresh){return next(fresh,2);});
+          return registeredSingleIdentity.refreshAfterEmpty(device,current.signal).then(function(fresh){return next(fresh,2);},function(refreshError){
+            // An HTTP 200 empty body is a retryable upstream answer, not proof
+            // that the identity is invalid. If refreshing it fails (a rejected
+            // registration or a cooldown), do not turn this into a terminal
+            // "anonymous playback identity registration failed" error. Reuse
+            // the identity that registered successfully for this preparation
+            // and spend the bounded second attempt on it; a still-empty result
+            // then follows the normal legacy-source fallback below.
+            if(current.signal.aborted||playbackIdentityClosed||refreshError&&refreshError.name==='AbortError')throw refreshError;
+            return next(device,2);
+          });
         }
         throw error;
       });

@@ -955,6 +955,26 @@ test('registered profile empty body refreshes once, then old single protocol rem
   } finally {f.close();}
 });
 
+test('empty registered single response recovers when the identity refresh registration is rejected', async () => {
+  // Reproduces the second-episode diagnosis: video_model returns HTTP 200 with
+  // a 0-byte body, and the forced identity refresh cannot register a new
+  // anonymous device (403). The empty answer is retryable, so the original
+  // identity must be reused for the bounded second attempt instead of ending
+  // the preparation with a terminal "anonymous playback identity registration
+  // failed" error.
+  const f=fixture([incompatibleLegacy('456')],null,[{},{},{},{status:403},{}],{code:100103},[{empty:true},{empty:true},{}]);
+  try {
+    const result=await observe(f.prepare(false));
+    assert.equal(result.error,undefined,'a rejected refresh must not terminate a retryable empty response');
+    assert.equal(result.value.mode,'range');
+    assert.equal(f.singleRequests.length,3);
+    assert.equal(f.registrations,5);
+    const versions=f.singleRequests.map(call=>new URL('https://fixture.test'+call.options.path).searchParams.get('version_name'));
+    assert.deepEqual(versions,['7.3.5.32','7.3.5.32','7.3.9.32']);
+    assert.equal(f.provider.mediaDiagnostics('').media_preparation_error_code,undefined);
+  } finally {f.close();}
+});
+
 test('invalid registered single responses fall back without refreshing its identity', async () => {
   for (const body of ['null', '[]', 'invalid']) {
     const f=fixture([incompatibleLegacy('456')],null,[],{code:100103},[{body},{}]);
