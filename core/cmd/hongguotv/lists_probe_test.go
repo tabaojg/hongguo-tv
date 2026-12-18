@@ -233,7 +233,7 @@ func TestLiveSearchVersions(t *testing.T) {
 		t.Skip("read-only")
 	}
 	c := newPassportClient(accountSession{DeviceID: miniReelRandomID(), InstallID: miniReelRandomID(), Cookies: map[string]string{}})
-	for _, v := range []string{"74932", "74932"} {
+	for _, v := range []string{"74932", "73532"} {
 		q := url.Values{"bookshelf_search_plan": {"4"}, "use_correct": {"true"}, "query": {"万妖"}, "count": {"100"}, "offset": {"0"}, "tab_type": {"11"}, "version_code": {v}, "manifest_version_code": {v}, "update_version_code": {v}}
 		if v == "74932" {
 			q.Set("version_name", "7.4.9.32")

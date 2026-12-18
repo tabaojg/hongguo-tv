@@ -119,7 +119,14 @@ func TestMiniReelMobileV5WireVectors(t *testing.T) {
 		t.Fatal("invalid wire vectors")
 	}
 	for _, row := range rows {
-		values := miniReelMobileV5Query(miniReelDevice{deviceID: "123", installID: "456", cdid: "synthetic"})
+		// Replay the vector's own query so this verifies the signing
+		// algorithm independently of whatever version the runtime profile
+		// currently advertises. The production query version is covered by
+		// TestMiniReelMobileV5SignatureBinding instead.
+		values, parseErr := url.ParseQuery(row.Query)
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
 		query, q, m, err := playbackV5Tune(values, mustProtocolHex(row.Body), int64(row.TS)*1000)
 		if err != nil || query != row.Query {
 			t.Fatalf("query mismatch timestamp %d", row.TS)
