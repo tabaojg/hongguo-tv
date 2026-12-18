@@ -6407,20 +6407,37 @@
               typeof nativeAdapter.preservePlayerForNextSource === 'function') {
             nativeAdapter.preservePlayerForNextSource();
           }
-          video.src = data.path;
-          stageNativePlaybackStartPosition(activePlayback.position);
-          playbackQuality = data.quality || '';
-          playbackQualities = data.qualities || [];
-          if (playbackPreferences.quality && playbackQuality !== playbackPreferences.quality) showNotice(uiText('content.qualityMissing', '本集没有 {quality}，使用 {fallback}', { quality: playbackPreferences.quality, fallback: playbackQuality || uiText('ui.autoQuality', '自动清晰度') }));
-          updatePlaybackControls();
-          video.classList.add('has-source');
-          if (typeof syncNativePlaybackPageState === 'function') syncNativePlaybackPageState();
-          placeholder.classList.add('is-hidden');
-          video.load();
-          if (video.setSourceCodec) video.setSourceCodec(data.video_codec);
-          setPlayerStatus(episodeLoadingText(activePlayback.episode));
-          if (!applicationHidden() && !applicationInBackground) playMedia(video).catch(function () { setPlayerStatus(''); revealControls(); showNotice(uiText('content.videoReadyConfirm', '视频已准备好，请按确认键开始播放')); });
-          else { setPlayerStatus(''); revealControls(); }
+          // Everything below hands the resolved source to the player. The
+          // source is already resolved at this point, so a failure here is a
+          // playback start failure, not a preparation failure. Letting such an
+          // error escape into the source chain reported the episode as
+          // "preparation failed" without any error code, while the player
+          // was never asked to start and stayed at readyState 0 with no
+          // media request at all.
+          try {
+            video.src = data.path;
+            stageNativePlaybackStartPosition(activePlayback.position);
+            playbackQuality = data.quality || '';
+            playbackQualities = data.qualities || [];
+            if (playbackPreferences.quality && playbackQuality !== playbackPreferences.quality) showNotice(uiText('content.qualityMissing', '本集没有 {quality}，使用 {fallback}', { quality: playbackPreferences.quality, fallback: playbackQuality || uiText('ui.autoQuality', '自动清晰度') }));
+            updatePlaybackControls();
+            video.classList.add('has-source');
+            if (typeof syncNativePlaybackPageState === 'function') syncNativePlaybackPageState();
+            placeholder.classList.add('is-hidden');
+            video.load();
+            if (video.setSourceCodec) video.setSourceCodec(data.video_codec);
+            setPlayerStatus(episodeLoadingText(activePlayback.episode));
+            if (!applicationHidden() && !applicationInBackground) {
+              playMedia(video).catch(function () { setPlayerStatus(''); revealControls(); showNotice(uiText('content.videoReadyConfirm', '视频已准备好，请按确认键开始播放')); });
+            } else { setPlayerStatus(''); revealControls(); }
+          } catch (startError) {
+            // The source resolved; only the hand-off to the player failed.
+            // Report it as a playback failure with the retry button so the
+            // user can retry this episode, and keep the source chain intact.
+            if (generation !== feedGeneration || request.signal.aborted) return;
+            if (activePlayback && activePlayback.preparationError) activePlayback.preparationError = null;
+            setPlayerStatus(uiText('ui.playbackFailed', '这集未能正常播放'), true);
+          }
           // Warm the next episode's cover now that detail (with vid_list) is
           // available, so an early episode switch still has artwork to cover
           // the black transition instead of flashing pure black.

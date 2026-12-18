@@ -49,6 +49,10 @@
   var listeners = {};
   var sequence = 0;
   var loadId = 'hongguo-' + (++sequence);
+  // A failed native session must not be revived by a late callback. The
+  // native side keeps reporting with the session id it was started with, so
+  // the load id stays unchanged and only this flag silences the late events.
+  var nativeSessionFailed = false;
   // Diagnostic identity is independent of callback IDs, which restart when
   // the page reloads. Never match a persisted snapshot from an earlier page.
   var diagnosticPage = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
@@ -362,8 +366,43 @@
     var payload = JSON.stringify({ source: localSource(state.source), start_position: state.currentTime || 0,
       paused: false, speed: state.playbackRate || 1, video_codec: String(sourceCodec || '').slice(0, 256),
       diagnostic_id: nativeDiagnosticId });
-    try { nativeRequested = true; bridge.play(loadId, payload); endSwapRetain(); }
+    try { nativeRequested = true; bridge.play(loadId, payload); endSwapRetain(); armNativeTakeoverWatchdog(); }
     catch (error) { nativeRequested = false; endSwapRetain(); dispatch('error', error); }
+  }
+  // The native player announces that it took the source with its "buffering"
+  // event, which it sends right before preparing the media item. An episode
+  // switch can lose that hand-off entirely: the page resolves the source,
+  // the player is never asked to start, and the episode sits at readyState 0
+  // with no media request at all. When that happens, ask the native side for
+  // the same source once more instead of leaving the episode stuck.
+  var NATIVE_TAKEOVER_MS = 4000;
+  var nativeTakeoverTimer = null;
+  var nativeTakeoverPending = false;
+  function clearNativeTakeoverWatchdog() {
+    if (nativeTakeoverTimer !== null) { clearTimeout(nativeTakeoverTimer); nativeTakeoverTimer = null; }
+    nativeTakeoverPending = false;
+  }
+  function armNativeTakeoverWatchdog() {
+    if (nativeTakeoverTimer !== null) { clearTimeout(nativeTakeoverTimer); nativeTakeoverTimer = null; }
+    if (!state.source || !primaryMedia3) return;
+    nativeTakeoverPending = true;
+    var watchedId = loadId;
+    var watchedSource = state.source;
+    nativeTakeoverTimer = setTimeout(function () {
+      nativeTakeoverTimer = null;
+      if (!nativeTakeoverPending) return;
+      nativeTakeoverPending = false;
+      // Only retry the very same source and load id; a newer episode must not
+      // be overwritten by this retry.
+      if (!state.source || state.source !== watchedSource || loadId !== watchedId) return;
+      if (attempt.final_first_frame || attempt.playing_at) return;
+      try {
+        nativeRequested = true;
+        bridge.play(watchedId, JSON.stringify({ source: localSource(watchedSource), start_position: state.currentTime || 0,
+          paused: false, speed: state.playbackRate || 1, video_codec: String(sourceCodec || '').slice(0, 256),
+          diagnostic_id: nativeDiagnosticId }));
+      } catch (ignoredRetry) { nativeRequested = false; }
+    }, NATIVE_TAKEOVER_MS);
   }
   function beginNativeSource(id, preservePlayer) {
     try {
@@ -478,6 +517,8 @@
   }
   function resetToDomSource(next) {
     cancelQueuedSource();
+    clearNativeTakeoverWatchdog();
+    nativeSessionFailed = false;
     sourceCodec = '';
     clearFallbackTimer();
     pendingDomResume = null;
@@ -530,7 +571,8 @@
       }
       try { if (bridge.setVolume) bridge.setVolume(state.volume, state.muted); } catch (ignoredVolume) {}
     }
-    if (window.HongguoNativePlaybackAdapter) window.HongguoNativePlaybackAdapter.engine = fixedNative ? 'mpv' : primaryMedia3 ? 'media3' : 'webview_media3';
+    try { if (window.HongguoNativePlaybackAdapter) window.HongguoNativePlaybackAdapter.engine = fixedNative ? 'mpv' : primaryMedia3 ? 'media3' : 'webview_media3'; }
+    catch (ignoredEngine) {}
     attempt = newAttempt();
     nativeAttempted = primaryMedia3;
     state.source = next;
@@ -538,8 +580,12 @@
     state.seeking = false; state.readyState = 0; state.videoWidth = 0; state.videoHeight = 0;
     state.seekPending = false; state.started = false;
     // The MPV edition never loads media into WebView, including between episodes.
-    if (!primaryNative) domVideo.src = next;
-    else {
+    // Assigning the DOM source can throw on older WebViews; that must not
+    // escape into the page's source chain, which would report the episode as
+    // a preparation failure instead of a playback failure.
+    if (!primaryNative) {
+      try { domVideo.src = next; } catch (ignoredDomSource) {}
+    } else {
       proxy.error = null;
       proxy.networkState = next ? 2 : 0;
       dispatch('emptied');
@@ -569,6 +615,7 @@
       loadId = 'hongguo-' + (++sequence);
       nativeRequested = false;
       nativeDiagnosticId = '';
+      nativeSessionFailed = false;
       proxy.error = null;
       state.currentTime = state.startPosition; state.duration = NaN; state.paused = true; state.ended = false; state.seeking = false;
       state.readyState = 0; state.videoWidth = 0; state.videoHeight = 0; state.seekPending = false; state.started = false;
@@ -608,6 +655,11 @@
       }
       if (!state.source) return Promise.reject(new Error(t('content.noMediaUrl', '没有播放地址')));
       state.paused = false; state.ended = false;
+      // An explicit retry starts a new session for the same source. It gets a
+      // fresh load id so the native side can tell the new session from the
+      // failed one, and the failed-session guard is cleared so the new
+      // session's callbacks are delivered.
+      if (nativeSessionFailed) { nativeSessionFailed = false; nativeRequested = false; loadId = 'hongguo-' + (++sequence); }
       if (nativeRequested && bridge.resume) { try { bridge.resume(); } catch (ignored) {} }
       else invokePlay();
       return Promise.resolve();
@@ -647,6 +699,9 @@
       if (!isNative() || id !== loadId) return;
       detail = detail || {};
       if (name === 'queue-ready') return;
+      // A failed session must not be revived by a late callback. The failure
+      // itself is still delivered, so the page can show the reason.
+      if (nativeSessionFailed && name !== 'error') return;
       if (name === 'queue-unavailable') {
         if (queuedSource && detail.id === queuedSource.id) {
           var unavailable = queuedSource; queuedSource = null;
@@ -682,12 +737,13 @@
         dispatch('nativequeuetransition');
         return;
       }
-      if (name === 'buffering' || name === 'waiting') { state.readyState = 1; state.seeking = false; dispatch('waiting', detail); return; }
+      if (name === 'buffering' || name === 'waiting') { clearNativeTakeoverWatchdog(); state.readyState = 1; state.seeking = false; dispatch('waiting', detail); return; }
       if (name === 'outputstate') { dispatch('nativeoutputstate', { type: 'nativeoutputstate', coreIdle: detail.core_idle }); return; }
       // hardware decode failed and this session fell back to a software decoder;
       // surface it as a short, auto-hiding notice (handled by app.js).
       if (name === 'software-fallback') { dispatch('nativesoftwarefallback', { type: 'nativesoftwarefallback' }); return; }
       if (name === 'frame') {
+        clearNativeTakeoverWatchdog();
         state.readyState = 3; state.videoWidth = Number(detail.width) || 0; state.videoHeight = Number(detail.height) || 0;
         if (primaryMedia3 || !fixedNative && attempt.switched) {
           attempt.final_first_frame = true;
@@ -707,25 +763,32 @@
         dispatch('nativeframe', { type: 'nativeframe', nativeFrame: true, width: state.videoWidth, height: state.videoHeight, coreIdle: detail.core_idle });
         dispatch('loadedmetadata'); dispatch('loadeddata'); dispatch('canplay'); return;
       }
-      if (name === 'playing') { state.started = true; state.paused = false; state.ended = false; state.seeking = false; state.readyState = Math.max(3, state.readyState); notifyPlaybackActive(true); dispatch('playing', detail); return; }
+      if (name === 'playing') { clearNativeTakeoverWatchdog(); state.started = true; state.paused = false; state.ended = false; state.seeking = false; state.readyState = Math.max(3, state.readyState); notifyPlaybackActive(true); dispatch('playing', detail); return; }
       if (name === 'paused') { state.paused = true; notifyPlaybackActive(false); dispatch('pause', detail); return; }
       if (name === 'ended') { state.ended = true; state.paused = true; state.seeking = false; notifyPlaybackActive(false); dispatch('ended', detail); return; }
       if (name === 'error') {
         cancelQueuedSource();
+        clearNativeTakeoverWatchdog();
         notifyPlaybackActive(false);
         if (fixedNative || hardwareHevcPreferred()) {
           // Do not hand a failed HEVC session back to a WebView that cannot
           // decode it. Report the failure so app.js can offer a bounded retry.
           state.paused = true; state.started = false; state.readyState = 0;
           nativeRequested = false;
-          loadId = 'hongguo-' + (++sequence);
+          // Keep loadId unchanged: the native bridge reports this error with
+          // the session id it was started with, and the event handler drops
+          // any payload whose id does not match the current load id. Rolling
+          // the id forward here would hide the real failure reason from the
+          // page and from the playback diagnostics. The late callbacks of the
+          // failed session are silenced by nativeSessionFailed instead.
+          nativeSessionFailed = true;
           proxy.error = { code: 3, message: detail.kind || t('content.mpvFailed', 'MPV 播放失败') };
           dispatch('error', { type: 'error', target: proxy, detail: detail });
         } else fallbackToDom();
       }
     },
     progress: function (id, position, duration) {
-      if (!isNative() || id !== loadId) return;
+      if (!isNative() || id !== loadId || nativeSessionFailed) return;
       // PlayerBridge reports both values in milliseconds. Keep the adapter's
       // HTMLMediaElement-compatible state in seconds; leaving position in ms
       // makes the timeline clamp to 100% almost immediately on native playback.
