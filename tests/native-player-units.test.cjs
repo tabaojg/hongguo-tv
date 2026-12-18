@@ -94,6 +94,7 @@ function fixture(engine = 'webview_media3', options = {}) {
   const bridge = {
     isAvailable() { return true; },
     engine() { return engine; },
+    hardwareHevcPreferred() { return options.hardwareHevc === true; },
     primaryPlayback() { return engine === 'media3' || engine === 'webview_media3' && playbackMode === 'media3'; },
     supportsPlaybackMode() { return engine === 'webview_media3'; },
     playbackMode() { return playbackMode; },
@@ -350,6 +351,21 @@ test('explicit Media3-primary mode keeps one bounded HTML5 fallback', async () =
   assert.equal(f.rootClassNames.has('native-playback'), false);
   assert.equal(video.src, '/media/test.mp4');
   assert.equal(f.bridge.plays, 1, 'a Media3 failure must not loop back into native playback');
+});
+
+test('hardware HEVC priority surfaces Media3 failure instead of falling back to an HEVC-incapable WebView', async () => {
+  const f = fixture('media3', {hardwareHevc: true}), video = f.document.getElementById('hero-video');
+  let surfaced = 0;
+  f.context.window.HongguoNativePlaybackAdapter.video().addEventListener('error', () => { surfaced++; });
+  video.src = '/media/test.mp4';
+  await video.play();
+  assert.equal(f.bridge.plays, 1);
+  assert.equal(f.rootClassNames.has('native-playback'), true);
+  f.context.window.HongguoNativePlayback.event(f.bridge.lastId, 'error', {kind: 'decoder'});
+  assert.equal(surfaced, 1, 'the failure must reach app.js so the retry button can be shown');
+  assert.equal(f.bridge.stops, 0, 'must not tear down into a WebView that cannot decode HEVC');
+  assert.equal(f.rootClassNames.has('native-playback'), true, 'native surface stays owned by the error state');
+  assert.ok(video.error && video.error.code === 3);
 });
 
 test('Media3-primary mode retries for a new source after HTML5 fallback', async () => {

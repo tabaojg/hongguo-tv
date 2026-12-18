@@ -5484,11 +5484,21 @@
   }
   function queuePreparedMedia3Episode(info, target, data, signal) {
     var adapter = window.HongguoNativePlaybackAdapter, playback = activePlayback;
+    // Same-series Media3 episode handoff left the next episode uninitialised
+    // (R0/N0, no media request) on older MediaTek Android 9 boxes, and the
+    // fallback WebView cannot decode HEVC either. In hardware-HEVC mode route
+    // automatic continuation through the full playFeedItem reload instead.
+    var hardwareHevcPreferred = false;
+    try {
+      var nativePlayer = window.HongguoNativePlayer;
+      hardwareHevcPreferred = !!(nativePlayer && typeof nativePlayer.hardwareHevcPreferred === 'function' && nativePlayer.hardwareHevcPreferred());
+    } catch (ignoredHevcPreference) {}
     // First experiment: complete local files, same drama, manual Media3 only.
     // The original network/preparation budget and every other route stay intact.
     if (typeof androidShell === 'undefined' || !androidShell || !adapter || !adapter.queueNext ||
         !adapter.primaryPlayback || !adapter.primaryPlayback() || info.prefetch_mode !== 'full' ||
-        !data || !data.path || data.mode !== 'full' || !playback || media3EpisodeQueue) return;
+        !data || !data.path || data.mode !== 'full' || !playback || media3EpisodeQueue ||
+        hardwareHevcPreferred) return;
     var queued = { info: info, target: target, data: data, playback: playback, adapter: adapter };
     function current() {
       return media3EpisodeQueue === queued && activePlayback === playback && playback.started && !playback.completed &&

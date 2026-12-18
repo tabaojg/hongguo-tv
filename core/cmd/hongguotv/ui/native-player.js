@@ -29,6 +29,15 @@
     try { return !!(nativeEnabled && !fixedNative && bridge.primaryPlayback && bridge.primaryPlayback()); }
     catch (ignoredPrimary) { return false; }
   }
+  // With "hardware decode priority" the WebView is known to be unable to
+  // decode HEVC (that is why the user enabled it). Falling back from a failed
+  // Media3 session back to WebView therefore cannot recover and just leaves a
+  // black/stuck surface. In that mode, surface the error so app.js can show
+  // the retry button instead of entering a dead-end engine loop.
+  function hardwareHevcPreferred() {
+    try { return !!(bridge && typeof bridge.hardwareHevcPreferred === 'function' && bridge.hardwareHevcPreferred()); }
+    catch (ignoredPreference) { return false; }
+  }
   // Snapshot the manual choice only at a source boundary, never during playback.
   var primaryMedia3 = prefersPrimaryMedia3();
   var primaryNative = fixedNative || primaryMedia3;
@@ -704,7 +713,9 @@
       if (name === 'error') {
         cancelQueuedSource();
         notifyPlaybackActive(false);
-        if (fixedNative) {
+        if (fixedNative || hardwareHevcPreferred()) {
+          // Do not hand a failed HEVC session back to a WebView that cannot
+          // decode it. Report the failure so app.js can offer a bounded retry.
           state.paused = true; state.started = false; state.readyState = 0;
           nativeRequested = false;
           loadId = 'hongguo-' + (++sequence);

@@ -2,7 +2,7 @@ plugins {
     id "com.android.application"
 }
 
-def appVersion = "0.2.218"
+def appVersion = "0.2.219"
 def android5Compat = providers.gradleProperty("android5Compat").orNull == "true"
 def mpvVersionCode = 218
 def coreVersion = System.getenv("HONGGUO_CORE_VERSION") ?: "${appVersion}-dev"
@@ -23,7 +23,7 @@ android {
         applicationId "rocks.aston.hongguotv"
         minSdk 23
         targetSdk 35
-        versionCode 218
+        versionCode 219
         versionName appVersion
         buildConfigField "String", "CORE_VERSION", "\"${coreVersion}\""
         buildConfigField "boolean", "ANDROID5_COMPAT", android5Compat.toString()

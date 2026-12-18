@@ -19,7 +19,9 @@ function fixture(options={}){
     vid:'111',episode:1,generation:1,owner:2,started:true,completed:false,stableSince:1,presentation:{}};
   const c=vm.createContext({
     Promise,Number,Object,Math,Date,AbortController,androidShell:options.android!==false,
-    window:{HongguoNativePlaybackAdapter:adapter},activePlayback:p,
+    window:{HongguoNativePlaybackAdapter:adapter,
+      HongguoNativePlayer:{hardwareHevcPreferred:()=>options.hardwareHevc===true}},
+    activePlayback:p,
     media3EpisodeQueue:null,accountEpoch:2,feedGeneration:1,continuationGeneration:0,
     feedIndex:0,playbackRequest:null,playbackQuality:'',playbackQualities:[],qualityPrevious:null,
     seasonSwitchRequest:null,applicationInBackground:false,portraitBackdrop:null,
@@ -105,8 +107,8 @@ test('manual source, quality, account, background and changed prefetch identity 
   assert.ok(f.calls.includes('cancel-queue'));
 });
 
-test('evicted, unfinished, Range, non-Android and automatic playback results keep the original handoff available',async()=>{
-  for(const options of [{evicted:true},{resultMode:'range'},{android:false},{primary:false}]){
+test('evicted, unfinished, Range, non-Android, hardware-HEVC and automatic playback results keep the original handoff available',async()=>{
+  for(const options of [{evicted:true},{resultMode:'range'},{android:false},{primary:false},{hardwareHevc:true}]){
     const f=fixture(options);f.c.episodePrefetch.maybe(f.info());await tick();await tick();
     assert.equal(f.appends.length,0,JSON.stringify(options));
     const handoff=f.c.episodePrefetch.consume({series_id:'123',vid:'222',episode:2,owner:2,quality:'720P',mode:'range',prefetch_mode:'full'});
