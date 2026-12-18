@@ -130,11 +130,11 @@ func passportTTDecrypt(b []byte) ([]byte, error) {
 func (d *passportDevice) payload(stamp int64) []byte {
 	// Keep the same app/device profile as passportQuery and the Medusa signer.
 	h := map[string]any{
-		"aid": 8662, "access": "wifi", "app_version": "7.3.5.32", "app_version_minor": "", "channel": "update_64",
+		"aid": 8662, "access": "wifi", "app_version": "7.4.9.32", "app_version_minor": "", "channel": "update_64",
 		"device_brand": "Redmi", "device_manufacturer": "Redmi", "device_model": "25053RT47C", "device_category": "phone", "device_platform": "android",
 		"os": "Android", "os_api": 36, "os_version": "16", "density_dpi": 520, "display_density": "xxxhdpi", "resolution": "2772x1280",
 		"language": "zh", "timezone": 8, "tz_name": "Asia/Shanghai", "tz_offset": 28800, "region": "CN", "package": "com.phoenix.read",
-		"version_code": 73532, "manifest_version_code": 73532, "update_version_code": 73532, "apk_first_install_time": d.Created,
+		"version_code": 74932, "manifest_version_code": 74932, "update_version_code": 74932, "apk_first_install_time": d.Created,
 		"cdid": d.CDID, "clientudid": d.ClientUDID, "openudid": d.OpenUDID, "cpu_abi": "arm64-v8a", "display_name": "红果短剧",
 		"sdk_version": "3.7.2", "sdk_target_version": 29, "sdk_flavor": "china", "guest_mode": 0, "is_system_app": 0, "not_request_sender": 0, "oaid_may_support": true,
 		"ipv6_list": []string{}, "sim_serial_number": []string{},

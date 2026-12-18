@@ -21,7 +21,7 @@ var REQUEST_TIMEOUT = 12000;
 var STARTUP_REQUEST_TIMEOUT = 5000;
 var STARTUP_RETRIES = 1;
 var RANGE_RETRIES = 2;
-var USER_AGENT = 'com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
+var USER_AGENT = 'com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
 
 function fail(message, code) {
   var error = new Error(message);

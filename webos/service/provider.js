@@ -36,9 +36,9 @@
   var API_PATH = '/novel/player/multi_video_model/v1/';
   var VIDEO_TAB_BASE = 'https://api5-normal-sinfonlineb.fqnovel.com';
   var VIDEO_TAB_PATH = '/reading/bookapi/video_tab/multi_video_model/v1/';
-  var APP_UA = 'com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
+  var APP_UA = 'com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
   var PLAYBACK_UA = 'com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)';
-  var FALLBACK_UA = 'com.phoenix.read/71332 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
+  var FALLBACK_UA = 'com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
   var MAX_JSON = 5 * 1024 * 1024;
   var MAX_MEDIA = 512 * 1024 * 1024;
   var jobs = Object.create(null);
@@ -281,9 +281,9 @@
     return {
       _rticket: String(Date.now()), ac: 'wifi', aid: '8662', app_name: 'novelread', channel: 'update_64',
       device_brand: 'Redmi', device_id: device.deviceID, device_platform: 'android', device_type: '25053RT47C',
-      dpi: '520', iid: device.installID, language: 'zh', manifest_version_code: '73532', os: 'android',
-      os_api: '36', os_version: '16', resolution: '1280*2772', ssmix: 'a', update_version_code: '73532',
-      version_code: '73532', version_name: '7.3.5.32'
+      dpi: '520', iid: device.installID, language: 'zh', manifest_version_code: '74932', os: 'android',
+      os_api: '36', os_version: '16', resolution: '1280*2772', ssmix: 'a', update_version_code: '74932',
+      version_code: '74932', version_name: '7.4.9.32'
     };
   }
 
@@ -292,9 +292,9 @@
       _rticket: String(stamp), ac: 'wifi', aid: '8662', app_name: 'novelread', channel: 'update_64', cdid: device.cdid,
       compliance_status: '0', device_brand: 'Redmi', device_id: device.deviceID, device_platform: 'android',
       device_type: '25053RT47C', dpi: '520', dragon_device_type: 'phone', host_abi: 'arm64-v8a', iid: device.installID,
-      is_android_pad_screen: '0', language: 'zh', manifest_version_code: '71332', need_personal_recommend: '1',
-      os: 'android', os_api: '36', os_version: '16', player_so_load: '1', pv_player: '71332',
-      resolution: '1280*2772', ssmix: 'a', update_version_code: '71332', version_code: '71332', version_name: '7.1.3.32'
+      is_android_pad_screen: '0', language: 'zh', manifest_version_code: '74932', need_personal_recommend: '1',
+      os: 'android', os_api: '36', os_version: '16', player_so_load: '1', pv_player: '74932',
+      resolution: '1280*2772', ssmix: 'a', update_version_code: '74932', version_code: '74932', version_name: '7.4.9.32'
     };
   }
 
@@ -2141,7 +2141,7 @@
           var hosts = ['https://api5-normal-sinfonlinec.fqnovel.com', 'https://api5-normal-hl.fqnovel.com', 'https://api5-normal-lf.fqnovel.com'], index = 0;
           function attempt() {
             if (cancel.signal.aborted) return Promise.reject(fail('相关作品读取超时'));
-            return signedJSON('/reading/bookapi/plan/v:version/', 'GET', values, null, { attempts: 1, timeout: 4000, signal: cancel.signal, base: hosts[index++], signatureVersion: '7.2.2.32' }).then(function (payload) {
+            return signedJSON('/reading/bookapi/plan/v:version/', 'GET', values, null, { attempts: 1, timeout: 4000, signal: cancel.signal, base: hosts[index++], signatureVersion: '7.4.9.32' }).then(function (payload) {
               relatedSeasons.parse(payload, values.book_id, normalize);
               return payload;
             }).catch(function (error) { if (index < hosts.length && !cancel.signal.aborted) return attempt(); throw error; });

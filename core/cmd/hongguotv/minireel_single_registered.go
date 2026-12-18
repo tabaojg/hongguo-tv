@@ -16,10 +16,10 @@ import (
 
 const singleRegisteredEndpoint = "https://api5-normal-sinfonlineb.fqnovel.com" + miniReelSinglePath
 const singleRegisteredDeviceBase = "https://log.snssdk.com"
-const singleRegisteredUA = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
+const singleRegisteredUA = "com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 
 func singleRegisteredQuery(d miniReelDevice) url.Values {
-	return url.Values{"aid": {"8662"}, "app_name": {"novelread"}, "version_code": {"73532"}, "version_name": {"7.3.5.32"}, "manifest_version_code": {"73532"}, "update_version_code": {"73532"}, "channel": {"update_64"}, "device_platform": {"android"}, "os": {"android"}, "ssmix": {"a"}, "device_type": {"25053RT47C"}, "device_brand": {"Redmi"}, "language": {"zh"}, "os_api": {"36"}, "os_version": {"16"}, "resolution": {"1280*2772"}, "dpi": {"520"}, "ac": {"wifi"}, "device_id": {d.deviceID}, "iid": {d.installID}}
+	return url.Values{"aid": {"8662"}, "app_name": {"novelread"}, "version_code": {"74932"}, "version_name": {"7.4.9.32"}, "manifest_version_code": {"74932"}, "update_version_code": {"74932"}, "channel": {"update_64"}, "device_platform": {"android"}, "os": {"android"}, "ssmix": {"a"}, "device_type": {"25053RT47C"}, "device_brand": {"Redmi"}, "language": {"zh"}, "os_api": {"36"}, "os_version": {"16"}, "resolution": {"1280*2772"}, "dpi": {"520"}, "ac": {"wifi"}, "device_id": {d.deviceID}, "iid": {d.installID}}
 }
 func registerSingleRegisteredDevice(ctx context.Context, base string, client *http.Client) (d miniReelDevice, err error) {
 	started := time.Now()
@@ -29,7 +29,7 @@ func registerSingleRegisteredDevice(ctx context.Context, base string, client *ht
 	if err != nil {
 		return d, err
 	}
-	h := map[string]any{"display_name": "红果免费短剧", "aid": 8662, "app_version": "7.3.5.32", "version_code": 73532, "manifest_version_code": 73532, "update_version_code": 73532, "channel": "update_64", "package": "com.phoenix.read", "app_language": "zh", "os": "Android", "os_version": "16", "os_api": 36, "device_model": "25053RT47C", "device_brand": "Redmi", "device_manufacturer": "Xiaomi", "cpu_abi": "arm64-v8a", "density_dpi": 520, "display_density": "xxhdpi", "resolution": "2772x1280", "language": "zh", "timezone": 8, "access": "wifi", "openudid": p.OpenUDID, "clientudid": p.ClientUDID, "cdid": p.CDID, "region": "CN", "tz_name": "Asia/Shanghai", "tz_offset": 28800, "sim_region": "cn", "device_platform": "android", "not_request_sender": 0, "is_system_app": 0, "sdk_flavor": "china", "rom": "OS2.0", "rom_version": "BP2A.250605.031.A3"}
+	h := map[string]any{"display_name": "红果免费短剧", "aid": 8662, "app_version": "7.4.9.32", "version_code": 74932, "manifest_version_code": 74932, "update_version_code": 74932, "channel": "update_64", "package": "com.phoenix.read", "app_language": "zh", "os": "Android", "os_version": "16", "os_api": 36, "device_model": "25053RT47C", "device_brand": "Redmi", "device_manufacturer": "Xiaomi", "cpu_abi": "arm64-v8a", "density_dpi": 520, "display_density": "xxhdpi", "resolution": "2772x1280", "language": "zh", "timezone": 8, "access": "wifi", "openudid": p.OpenUDID, "clientudid": p.ClientUDID, "cdid": p.CDID, "region": "CN", "tz_name": "Asia/Shanghai", "tz_offset": 28800, "sim_region": "cn", "device_platform": "android", "not_request_sender": 0, "is_system_app": 0, "sdk_flavor": "china", "rom": "OS2.0", "rom_version": "BP2A.250605.031.A3"}
 	stamp := time.Now().UnixMilli()
 	body, _ := json.Marshal(map[string]any{"magic_tag": "ss_app_log", "header": h, "_gen_time": stamp})
 	q := singleRegisteredQuery(d)

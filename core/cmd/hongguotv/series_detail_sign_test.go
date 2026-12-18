@@ -70,7 +70,7 @@ func TestSeriesDetailV5EndpointIsolation(t *testing.T) {
 					t.Error("request method/path/body changed")
 				}
 				q := r.URL.Query()
-				if q.Get("custom") != "中文 / +&" || q.Get("device_id") != "123" || q.Get("iid") != "456" || q.Get("version_code") != "73532" {
+				if q.Get("custom") != "中文 / +&" || q.Get("device_id") != "123" || q.Get("iid") != "456" || q.Get("version_code") != "74932" {
 					t.Error("existing parameters or identity changed")
 				}
 				cookie, _ := r.Cookie("sessionid")

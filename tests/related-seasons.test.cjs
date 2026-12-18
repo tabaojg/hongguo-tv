@@ -82,7 +82,7 @@ function providerLab(t,mode){
           }]}]}):'{"code":101116}');return;
         }
         assert.equal(u.pathname,'/reading/bookapi/plan/v:version/');
-        assert.equal(query.get('from'),'detail_page_more_related');assert.equal(query.get('version_code'),'72232');
+        assert.equal(query.get('from'),'detail_page_more_related');assert.equal(query.get('version_code'),'74932');
         assert.ok(options.headers['X-Gorgon']);assert.ok(options.headers['X-Medusa']);
         assert.equal(options.headers.Cookie,undefined);
         if(mode==='empty')res.end(JSON.stringify(fixtures[ids.single]));

@@ -51,7 +51,7 @@ func TestMiniReelFreshFallbackSingleModelProtocolAndOrder(t *testing.T) {
 						t.Error("incorrect single request headers")
 					}
 					q := r.URL.Query()
-					if q.Get("version_code") != "73932" || q.Get("device_type") != "23127PN0CC" || q.Get("openudid") != "open" {
+					if q.Get("version_code") != "74932" || q.Get("device_type") != "23127PN0CC" || q.Get("openudid") != "open" {
 						t.Error("single profile leaked legacy settings")
 					}
 					singleIDs = append(singleIDs, q.Get("device_id"))
@@ -178,7 +178,7 @@ func TestMiniReelFreshFallbackSingleRegistrationProfileIsIsolated(t *testing.T) 
 			Header map[string]any `json:"header"`
 		}
 		_ = json.Unmarshal(plain, &p)
-		if p.Header["app_version"] != "7.3.9.32" || p.Header["device_model"] != "23127PN0CC" || r.URL.Query().Get("version_name") != "7.3.9.32" {
+		if p.Header["app_version"] != "7.4.9.32" || p.Header["device_model"] != "23127PN0CC" || r.URL.Query().Get("version_name") != "7.4.9.32" {
 			t.Error("registration profile mismatch")
 		}
 		if r.Header.Get("Cookie") != "" {

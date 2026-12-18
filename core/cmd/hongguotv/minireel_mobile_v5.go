@@ -16,8 +16,8 @@ import (
 const miniReelMobileV5PrimaryEndpoint = "https://api5-normal-sinfonlineb.fqnovel.com/novel/player/multi_video_model/player/v1"
 const miniReelMobileV5AlternateEndpoint = "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/multi_video_model/player/v1"
 
-const miniReelMobileV5UA = "com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)"
-const miniReelMobileV5RecoveryUA = "com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
+const miniReelMobileV5UA = "com.phoenix.read/74932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)"
+const miniReelMobileV5RecoveryUA = "com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 const miniReelMobileV5MaxJSON = 2 << 20
 
 type miniReelV5EmptyResponseError struct {
@@ -43,7 +43,7 @@ type miniReelMobileV5Source struct {
 var productionMobileV5 = &miniReelMobileV5Source{endpoint: miniReelMobileV5PrimaryEndpoint, alternateEndpoint: miniReelMobileV5AlternateEndpoint, identity: newMiniReelPlaybackDeviceCache(registerMiniReelPlaybackDevice)}
 
 func miniReelMobileV5Query(d miniReelDevice) url.Values {
-	return url.Values{"aid": {"8662"}, "app_name": {"novelread"}, "version_code": {"74332"}, "version_name": {"7.4.3.32"}, "manifest_version_code": {"74332"}, "channel": {"vivo_8662_64"}, "device_platform": {"android"}, "device_type": {"PGT-AN10"}, "os_version": {"12"}, "update_version_code": {"74332"}, "iid": {d.installID}, "cdid": {d.cdid}, "device_id": {d.deviceID}}
+	return url.Values{"aid": {"8662"}, "app_name": {"novelread"}, "version_code": {"74932"}, "version_name": {"7.4.9.32"}, "manifest_version_code": {"74932"}, "channel": {"vivo_8662_64"}, "device_platform": {"android"}, "device_type": {"PGT-AN10"}, "os_version": {"12"}, "update_version_code": {"74932"}, "iid": {d.installID}, "cdid": {d.cdid}, "device_id": {d.deviceID}}
 }
 
 func (s *miniReelMobileV5Source) options(ctx context.Context, vid, codecMode, contentType string) ([]miniReelOption, error) {
@@ -172,7 +172,7 @@ func (s *miniReelMobileV5Source) request(ctx context.Context, endpoint, vid, cod
 }
 
 // recoverVideoTab mirrors the upstream v7.7 recovery: the V5 POSTs and this
-// GET share one registered identity, while the GET uses the 7.4.3.32 query
+// GET share one registered identity, while the GET uses the 7.4.9.32 query
 // profile and the v5 Medusa/Helios/Khronos signer. A missing/wrong VID keeps
 // the original empty error so another provider can make the next decision.
 func (s *miniReelMobileV5Source) recoverVideoTab(ctx context.Context, vid, codecMode string, d miniReelDevice) ([]miniReelOption, error) {

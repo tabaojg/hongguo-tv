@@ -20,7 +20,7 @@ import (
 const (
 	defaultHongguoAPI = "https://api5-normal-sinfonlineb.fqnovel.com"
 	defaultHongguoWeb = "https://hongguoduanju.com"
-	defaultHongguoUA  = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
+	defaultHongguoUA  = "com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 )
 
 // Drama is the stable TV-facing model shared by category cards and details.
@@ -209,9 +209,9 @@ func (c *hongguoClient) appQuery() string {
 		"app_name":              {"novelread"},
 		"os_version":            {"16"},
 		"ac":                    {"wifi"},
-		"version_code":          {"73532"},
-		"update_version_code":   {"73532"},
-		"manifest_version_code": {"73532"},
+		"version_code":          {"74932"},
+		"update_version_code":   {"74932"},
+		"manifest_version_code": {"74932"},
 		"aid":                   {"8662"},
 		"os_api":                {"36"},
 		"resolution":            {"1280*2772"},
@@ -220,7 +220,7 @@ func (c *hongguoClient) appQuery() string {
 		"device_brand":          {"Redmi"},
 		"device_type":           {"25053RT47C"},
 		"dpi":                   {"520"},
-		"version_name":          {"7.3.5.32"},
+		"version_name":          {"7.4.9.32"},
 		"device_platform":       {"android"},
 		"channel":               {"update_64"},
 		"os":                    {"android"},

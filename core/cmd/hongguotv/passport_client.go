@@ -63,7 +63,7 @@ func newPassportClient(session accountSession) *passportClient {
 }
 
 func passportQuery(s accountSession) url.Values {
-	q := url.Values{"ac": {"wifi"}, "aid": {"8662"}, "app_name": {"novelread"}, "channel": {"update_64"}, "device_brand": {"Redmi"}, "device_id": {s.DeviceID}, "device_platform": {"android"}, "device_type": {"25053RT47C"}, "dpi": {"520"}, "iid": {s.InstallID}, "language": {"zh"}, "manifest_version_code": {"73532"}, "os": {"android"}, "os_api": {"36"}, "os_version": {"16"}, "resolution": {"1280*2772"}, "ssmix": {"a"}, "update_version_code": {"73532"}, "version_code": {"73532"}, "version_name": {"7.3.5.32"}}
+	q := url.Values{"ac": {"wifi"}, "aid": {"8662"}, "app_name": {"novelread"}, "channel": {"update_64"}, "device_brand": {"Redmi"}, "device_id": {s.DeviceID}, "device_platform": {"android"}, "device_type": {"25053RT47C"}, "dpi": {"520"}, "iid": {s.InstallID}, "language": {"zh"}, "manifest_version_code": {"74932"}, "os": {"android"}, "os_api": {"36"}, "os_version": {"16"}, "resolution": {"1280*2772"}, "ssmix": {"a"}, "update_version_code": {"74932"}, "version_code": {"74932"}, "version_name": {"7.4.9.32"}}
 	if s.Device != nil {
 		q.Set("cdid", s.Device.CDID)
 		q.Set("openudid", s.Device.OpenUDID)

@@ -94,7 +94,7 @@ func TestMiniReelSingleRegisteredProtocolReuseAndModelShapes(t *testing.T) {
 						t.Error("expected JSON registration")
 					}
 					h, _ := p["header"].(map[string]any)
-					if h["app_version"] != "7.3.5.32" || h["device_model"] != "25053RT47C" || r.Header.Get("Cookie") != "" || r.Header.Get("X-Argus") != "" {
+					if h["app_version"] != "7.4.9.32" || h["device_model"] != "25053RT47C" || r.Header.Get("Cookie") != "" || r.Header.Get("X-Argus") != "" {
 						t.Error("registration profile contamination")
 					}
 					io.WriteString(w, `{"device_id":7000000000000000001,"install_id_str":"7000000000000000002"}`)
@@ -102,7 +102,7 @@ func TestMiniReelSingleRegisteredProtocolReuseAndModelShapes(t *testing.T) {
 				}
 				calls.Add(1)
 				q := r.URL.Query()
-				if q.Get("version_name") != "7.3.5.32" || q.Get("device_type") != "25053RT47C" || q.Get("device_id") != "7000000000000000001" || q.Has("ts") || q.Has("cdid") {
+				if q.Get("version_name") != "7.4.9.32" || q.Get("device_type") != "25053RT47C" || q.Get("device_id") != "7000000000000000001" || q.Has("ts") || q.Has("cdid") {
 					t.Error("wrong playback profile")
 				}
 				for _, h := range []string{"Cookie", "X-Medusa", "X-Helios", "X-Tt-Token"} {

@@ -70,7 +70,7 @@ func TestRelatedSeasonsFallbackOnlyAfterPrimaryFailureAndConfirmsBothDirections(
 					return
 				}
 				if r.URL.Path != "/reading/bookapi/plan/v:version/" || q.Get("from") != "detail_page_more_related" ||
-					q.Get("version_code") != "72232" || q.Get("version_name") != "7.2.2.32" || q.Get("limit") != "0" ||
+					q.Get("version_code") != "74932" || q.Get("version_name") != "7.4.9.32" || q.Get("limit") != "0" ||
 					r.Header.Get("X-Medusa") == "" || r.Header.Get("X-Tt-Token") != "" || r.Header.Get("Cookie") != "" {
 					t.Error("wrong isolated related-work request")
 				}

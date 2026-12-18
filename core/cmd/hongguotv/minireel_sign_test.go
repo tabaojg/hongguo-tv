@@ -132,18 +132,18 @@ func TestMiniReelPlaybackAttemptHostsAreBounded(t *testing.T) {
 }
 
 func TestMiniReelPlaybackProfileDoesNotChangeAccountSignature(t *testing.T) {
-	query := "device_id=7000000000000000001&version_name=7.1.3.32"
+	query := "device_id=7000000000000000001&version_name=7.4.9.32"
 	ts := uint32(1800000000)
 	_, hash, bodyHash := passportBranch(query, []byte("{}"), ts)
 	account := passportProto(query, ts, 1, "7000000000000000001", hash, bodyHash, make([]byte, 20))
-	playback := passportProtoVersion(query, ts, 1, "7000000000000000001", hash, bodyHash, make([]byte, 20), "7.1.3.32")
-	if bytes.Count(playback, []byte("7.1.3.32")) != 2 || bytes.Contains(playback, []byte("7.3.5.32")) {
+	playback := passportProtoVersion(query, ts, 1, "7000000000000000001", hash, bodyHash, make([]byte, 20), "7.4.9.32")
+	if bytes.Count(playback, []byte("7.4.9.32")) != 2 || bytes.Contains(playback, []byte("7.4.9.32")) {
 		t.Fatal("playback envelope has the wrong app version")
 	}
-	if bytes.Count(account, []byte("7.3.5.32")) != 2 || bytes.Contains(account, []byte("7.1.3.32")) {
+	if bytes.Count(account, []byte("7.4.9.32")) != 2 || bytes.Contains(account, []byte("7.4.9.32")) {
 		t.Fatal("playback changed the account signer profile")
 	}
-	params := url.Values{"device_id": {"7000000000000000001"}, "version_name": {"7.1.3.32"}}
+	params := url.Values{"device_id": {"7000000000000000001"}, "version_name": {"7.4.9.32"}}
 	raw, headers, err := miniReelSignPlaybackRequest(params, []byte("{}"), 1800000000999, params.Get("device_id"))
 	if err != nil {
 		t.Fatal(err)

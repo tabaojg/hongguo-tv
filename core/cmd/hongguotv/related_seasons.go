@@ -53,8 +53,8 @@ func relatedSeasonsQuery(id string) url.Values {
 		"search_middle_page_version": {"0"}, "pad_column_detail": {"0"},
 		"hot_word_exchange": {"false"}, "device_level": {"3"}, "limit": {"0"}, "offset": {"0"},
 		"is_horizontal_screen": {"false"}, "reader_single_col_from_ip_strategy": {"false"},
-		"version_code": {"72232"}, "manifest_version_code": {"72232"},
-		"update_version_code": {"72232"}, "pv_player": {"72232"}, "version_name": {"7.2.2.32"},
+		"version_code": {"74932"}, "manifest_version_code": {"74932"},
+		"update_version_code": {"74932"}, "pv_player": {"74932"}, "version_name": {"7.4.9.32"},
 		"host_abi": {"arm64-v8a"}, "dragon_device_type": {"phone"}, "compliance_status": {"0"},
 		"need_personal_recommend": {"1"}, "player_so_load": {"1"}, "is_android_pad_screen": {"0"},
 	}
@@ -141,7 +141,7 @@ func (c *passportClient) readRelatedSeasons(ctx context.Context, id string) ([]S
 		requestCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		client := *c
 		client.base, client.session = host, cloneAccountSession(c.session)
-		client.signatureVersion = "7.2.2.32"
+		client.signatureVersion = "7.4.9.32"
 		// Do not forward a logged-in account to another host for public metadata.
 		client.session.Token, client.session.Cookies = "", map[string]string{}
 		p, err := client.cloudJSON(requestCtx, "/reading/bookapi/plan/v:version/", http.MethodGet, relatedSeasonsQuery(id), nil)

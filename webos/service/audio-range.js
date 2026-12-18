@@ -19,7 +19,7 @@ function request(target, spans, source, signal, redirects) {
     try {
       req = transport.request({ protocol: parsed.protocol, hostname: parsed.hostname, port: parsed.port,
         path: parsed.path, method: 'GET', agent: secure ? httpsAgent : httpAgent, timeout: 12000,
-        headers: { 'User-Agent': 'com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C)',
+        headers: { 'User-Agent': 'com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C)',
           Accept: '*/*', 'Accept-Encoding': 'identity', Referer: 'https://novel.snssdk.com/', Origin: 'https://novel.snssdk.com',
           'If-Range': source.etag, Range: 'bytes=' + spans.map(function (s) { return s.start + '-' + s.end; }).join(',') }
       }, function (res) {

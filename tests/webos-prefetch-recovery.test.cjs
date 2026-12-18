@@ -737,7 +737,7 @@ test('incompatible legacy model advances once to signed single-episode model', a
     assert.equal(result.mode,'range');assert.equal(f.requests.length,1);assert.equal(f.singleRequests.length,1);
     assert.equal(f.registrations,3);assert.equal(result.preparation_timing.media_video_model.stage,'video_model');
     const call=f.singleRequests[0], q=new URL('https://fixture.test'+call.options.path).searchParams;
-    assert.equal(q.get('version_name'),'7.3.5.32');assert.equal(q.get('device_type'),'25053RT47C');assert.equal(q.get('openudid'),null);
+    assert.equal(q.get('version_name'),'7.4.9.32');assert.equal(q.get('device_type'),'25053RT47C');assert.equal(q.get('openudid'),null);
     assert.deepEqual(JSON.parse(Buffer.concat(call.body)),{video_id:'456',content_type:1,biz_param:{need_all_video_definition:true,video_platform:3}});
     for(const key of ['X-Argus','X-Gorgon','X-Khronos','X-Ladon'])assert(call.options.headers[key],key);
     assert.equal(call.options.headers['Content-Encoding'],undefined);
@@ -835,10 +835,10 @@ test('a remembered single route retains the old profile before advancing to othe
       if(kind==='media') {
         assert.equal(f.tabRequests.length,1);assert.equal(f.requests.length,1);
         assert.equal(f.singleRequests.length,3,'old single profile can recover a failed media candidate');
-        assert.equal(new URL('https://fixture.test'+f.singleRequests[2].options.path).searchParams.get('version_name'),'7.3.9.32');
+        assert.equal(new URL('https://fixture.test'+f.singleRequests[2].options.path).searchParams.get('version_name'),'7.4.9.32');
         await f.provider.prepare('123','458','',true,'range',false);
         assert.equal(f.singleRequests.length,4);assert.equal(f.tabRequests.length,1);
-        assert.equal(new URL('https://fixture.test'+f.singleRequests[3].options.path).searchParams.get('version_name'),'7.3.5.32');
+        assert.equal(new URL('https://fixture.test'+f.singleRequests[3].options.path).searchParams.get('version_name'),'7.4.9.32');
       } else {
         assert.equal(f.tabRequests.length,2);assert.equal(f.requests.length,2);assert.equal(f.singleRequests.length,4);
         await f.provider.prepare('123','458','',true,'range',false);
@@ -941,7 +941,7 @@ test('registered single identity is shared across episodes with a JSON bootstrap
     const registration=f.registrationRequests[2];
     assert.equal(registration.options.headers['Content-Type'],'application/json; charset=utf-8');
     const payload=JSON.parse(Buffer.concat(registration.body));
-    assert.equal(payload.header.app_version,'7.3.5.32');assert.equal(payload.header.device_model,'25053RT47C');
+    assert.equal(payload.header.app_version,'7.4.9.32');assert.equal(payload.header.device_model,'25053RT47C');
     for(const call of f.singleRequests)for(const name of ['Cookie','X-Medusa','X-Helios'])assert.equal(call.options.headers[name],undefined);
   } finally {f.close();}
 });
@@ -951,7 +951,7 @@ test('registered profile empty body refreshes once, then old single protocol rem
   try {
     await f.prepare(false);assert.equal(f.singleRequests.length,3);assert.equal(f.registrations,5);
     const versions=f.singleRequests.map(call=>new URL('https://fixture.test'+call.options.path).searchParams.get('version_name'));
-    assert.deepEqual(versions,['7.3.5.32','7.3.5.32','7.3.9.32']);
+    assert.deepEqual(versions,['7.4.9.32','7.4.9.32','7.4.9.32']);
   } finally {f.close();}
 });
 
@@ -970,7 +970,7 @@ test('empty registered single response recovers when the identity refresh regist
     assert.equal(f.singleRequests.length,3);
     assert.equal(f.registrations,5);
     const versions=f.singleRequests.map(call=>new URL('https://fixture.test'+call.options.path).searchParams.get('version_name'));
-    assert.deepEqual(versions,['7.3.5.32','7.3.5.32','7.3.9.32']);
+    assert.deepEqual(versions,['7.4.9.32','7.4.9.32','7.4.9.32']);
     assert.equal(f.provider.mediaDiagnostics('').media_preparation_error_code,undefined);
   } finally {f.close();}
 });
@@ -982,7 +982,7 @@ test('invalid registered single responses fall back without refreshing its ident
       assert.equal((await f.prepare(false)).mode,'range');
       assert.equal(f.singleRequests.length,2);assert.equal(f.registrations,4);
       const versions=f.singleRequests.map(call=>new URL('https://fixture.test'+call.options.path).searchParams.get('version_name'));
-      assert.deepEqual(versions,['7.3.5.32','7.3.9.32']);
+      assert.deepEqual(versions,['7.4.9.32','7.4.9.32']);
     } finally {f.close();}
   }
 });
@@ -992,7 +992,7 @@ test('registered profile bootstrap failure retains the original single registrat
   try {
     assert.equal((await f.prepare(false)).mode,'range');
     assert.equal(f.singleRequests.length,1);assert.equal(f.registrations,4);
-    assert.equal(new URL('https://fixture.test'+f.singleRequests[0].options.path).searchParams.get('version_name'),'7.3.9.32');
+    assert.equal(new URL('https://fixture.test'+f.singleRequests[0].options.path).searchParams.get('version_name'),'7.4.9.32');
   } finally {f.close();}
 });
 

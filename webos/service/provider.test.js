@@ -492,7 +492,7 @@ async function run() {
     videoTabEnabled = false;
 
     // A v5 HTTP 200 empty response is recovered by one signed, bodyless
-    // video_tab GET after both V5 hosts with the same identity and 7.4.3.32 query.
+    // video_tab GET after both V5 hosts with the same identity and 7.4.9.32 query.
     videoTabRecoveryEnabled = true;
     mobileV5EmptyBody = true;
     var beforeRecoveryTab = videoTabRequests.length, beforeMobileV5 = mobileV5Requests.length, beforeRecoveryRegistration = deviceRegisterRequests;
@@ -515,8 +515,8 @@ async function run() {
     var recoveryBody = JSON.parse(zlib.gunzipSync(recoveryPost.body).toString('utf8'));
     assert.strictEqual(recoveryBody.biz_param.device_level, 1);
     assert.strictEqual(recoveryGet.options.method, 'GET');
-    assert.strictEqual(recoveryGet.query.version_code, '74332');
-    assert.strictEqual(recoveryGet.query.version_name, '7.4.3.32');
+    assert.strictEqual(recoveryGet.query.version_code, '74932');
+    assert.strictEqual(recoveryGet.query.version_name, '7.4.9.32');
     assert.strictEqual(recoveryGet.query.device_type, 'PGT-AN10');
     assert.strictEqual(recoveryGet.query.os_version, '12');
     assert.strictEqual(recoveryGet.query.channel, 'vivo_8662_64');

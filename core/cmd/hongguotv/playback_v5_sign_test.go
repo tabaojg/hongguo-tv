@@ -76,7 +76,7 @@ func TestMiniReelMobileV5SignatureBinding(t *testing.T) {
 		}
 		parsed, e := url.ParseQuery(query)
 		ticket, _ := strconv.ParseInt(parsed.Get("_rticket"), 10, 64)
-		if parsed.Get("manifest_version_code") != "74332" {
+		if parsed.Get("manifest_version_code") != "74932" {
 			t.Fatal("manifest version omitted from signed query")
 		}
 		if e != nil || ticket < ts*1000 || ticket >= ts*1000+1024 || parsed.Get("device_id") != "123" || parsed.Get("iid") != "456" {

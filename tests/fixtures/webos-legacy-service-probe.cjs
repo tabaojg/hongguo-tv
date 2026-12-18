@@ -65,7 +65,9 @@ reservation.listen(0, '127.0.0.1', function () {
       vectors('f13').forEach(function (v) { assert.strictEqual(signer.f13(Buffer.from(v.query, 'hex'), Buffer.from(v.body, 'hex'), v.ts).slice(0, 16).toString('hex'), v.digest); });
       vectors('carrier').forEach(function (v) { assert.strictEqual(carrier(Buffer.from(v.source, 'hex'), v.ts, Buffer.from(v.key, 'hex'), Buffer.from(v.iv, 'hex')).toString('hex'), v.encrypted); });
       vectors('wire').forEach(function (v) {
-        var values = profile.query({ deviceID: '123', installID: '456', cdid: 'synthetic' });
+        // Replay the vector's own query so the algorithm is checked
+        // independently of the runtime profile's advertised version.
+        var values = Object.fromEntries(new URLSearchParams(v.query));
         var tuned = signer.tune(values, Buffer.from(v.body, 'hex'), v.ts * 1000);
         assert.strictEqual(tuned.query, v.query);
         assert.strictEqual(signer.medusa(values, v.ts, tuned.q, tuned.m, [0x80000000, 0x80000000, 0x80000000], { nonce: 'synthetic', started: 1800000000000 }), v.medusa);

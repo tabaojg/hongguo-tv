@@ -41,7 +41,9 @@ test('v5 matches independent F13, carrier and current protocol wire vectors', ()
     );
   assert.equal(vectors('wire').length, 4);
   for (const v of vectors('wire')) {
-    const values = profile.query(device),
+    // Replay the vector's own query so this verifies the signing algorithm
+    // independently of whatever version the current runtime profile advertises.
+    const values = Object.fromEntries(new URLSearchParams(v.query)),
       tuned = signer.tune(values, Buffer.from(v.body, 'hex'), v.ts * 1000);
     assert.equal(tuned.query, v.query);
     assert.equal(
@@ -62,7 +64,7 @@ test('v5 signs the actual gzip bytes and binds timestamp, identity and selected 
     const body = JSON.parse(zlib.gunzipSync(r.body));
     assert.deepEqual(body.mixed_video_id_map, { [type]: ['123'] });
     assert.equal(body.dr_scene, 'player');
-    assert.equal(u.searchParams.get('manifest_version_code'), '74332');
+    assert.equal(u.searchParams.get('manifest_version_code'), '74932');
     assert.equal(body.biz_param.device_level, 1);
     assert.equal(body.biz_param.video_platform, 1024);
     assert.equal(r.headers['Content-Encoding'], 'gzip');
@@ -269,7 +271,7 @@ test('v7.7 mobile V5 uses the alternate host with the same registered identity',
     assert.equal((await f.resolve()).length, 1);
     assert.deepEqual(seen.map((x) => x.host), ['api5-normal-sinfonlineb.fqnovel.com', 'api5-normal-sinfonlinea.fqnovel.com']);
     assert.equal(seen[0].device, seen[1].device);
-    assert.deepEqual(seen.map((x) => x.version), ['7.4.3.32', '7.4.3.32']);
+    assert.deepEqual(seen.map((x) => x.version), ['7.4.9.32', '7.4.9.32']);
     assert.equal(f.registrations, 2); // initial video_tab plus one mobile V5 identity
   } finally {
     f.close();
@@ -277,6 +279,7 @@ test('v7.7 mobile V5 uses the alternate host with the same registered identity',
 });
 test('v7.7 same-identity video_tab recovery follows two empty V5 hosts', async () => {
   const seen = [];
+  let tabRequests = 0;
   const f = fixture((o) => {
     if (isV5(o)) {
       const u = new URL('https://fixture.test' + o.path);
@@ -284,10 +287,11 @@ test('v7.7 same-identity video_tab recovery follows two empty V5 hosts', async (
       return { body: '' };
     }
     if (o.path.includes('/video_tab/')) {
-      const u = new URL('https://fixture.test' + o.path);
-      // The initial provider is intentionally unavailable. The recovery GET
-      // is recognized by the v7.7 7.4.3.32 query profile.
-      if (u.searchParams.get('version_name') === '7.4.3.32') return response(o);
+      // The initial provider is intentionally unavailable; the later recovery
+      // GET succeeds. Order distinguishes them because every profile now
+      // advertises the same official version string.
+      tabRequests++;
+      if (tabRequests > 1) return response(o);
       return noTab(o);
     }
     return response(o);
@@ -296,7 +300,10 @@ test('v7.7 same-identity video_tab recovery follows two empty V5 hosts', async (
     assert.equal((await f.resolve()).length, 1);
     assert.deepEqual(seen.map((x) => x.host), ['api5-normal-sinfonlineb.fqnovel.com', 'api5-normal-sinfonlinea.fqnovel.com']);
     assert.equal(seen[0].device, seen[1].device);
-    const recovery = f.requests.find((x) => x.options.path.includes('/video_tab/') && new URL('https://fixture.test' + x.options.path).searchParams.get('version_name') === '7.4.3.32');
+    // Every profile now advertises the same official version, so identify the
+    // recovery GET by order: the last video_tab request is the post-V5 recovery.
+    const tabs = f.requests.filter((x) => x.options.path.includes('/video_tab/'));
+    const recovery = tabs[tabs.length - 1];
     assert(recovery);
     assert.equal(new URL('https://fixture.test' + recovery.options.path).searchParams.get('device_id'), seen[0].device);
     assert.equal(recovery.options.headers['X-SS-STUB'], undefined);
@@ -348,16 +355,16 @@ test('v7.7 recovery query keeps the reference profile, ordered signature and bod
     'video_id', 'video_id_type', 'device_level', 'need_all_video_definition',
     'need_mp4_align', 'use_os_player', 'video_platform', 'source', 'from_video_id', '_rticket'
   ]);
-  assert.equal(url.searchParams.get('version_code'), '74332');
-  assert.equal(url.searchParams.get('update_version_code'), '74332');
-  assert.equal(url.searchParams.get('version_name'), '7.4.3.32');
+  assert.equal(url.searchParams.get('version_code'), '74932');
+  assert.equal(url.searchParams.get('update_version_code'), '74932');
+  assert.equal(url.searchParams.get('version_name'), '7.4.9.32');
   assert.equal(url.searchParams.get('device_type'), 'PGT-AN10');
   assert.equal(url.searchParams.get('os_version'), '12');
   assert.equal(url.searchParams.get('channel'), 'vivo_8662_64');
   assert.equal(passport.branch(url.search.slice(1), Buffer.alloc(0), 1800000000).iv & 15, 12);
   assert.equal(request.headers['X-SS-STUB'], undefined);
   assert.equal(request.headers['Content-Type'], undefined);
-  assert.match(request.headers['User-Agent'], /^com\.phoenix\.read\/73932 /);
+  assert.match(request.headers['User-Agent'], /^com\.phoenix\.read\/74932 /);
 });
 test('v5 all-ByteVC2 follows unchanged codec fallback to same-episode HEVC', async () => {
   const codecs = [];

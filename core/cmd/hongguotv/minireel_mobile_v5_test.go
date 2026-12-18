@@ -210,12 +210,12 @@ func TestMiniReelMobileV5V77FallbackOrderAndSameIdentity(t *testing.T) {
 				if r.Method == http.MethodPost {
 					postDevices = append(postDevices, r.URL.Query().Get("device_id"))
 					for _, key := range []string{"version_code", "manifest_version_code", "update_version_code"} {
-						if got := r.URL.Query().Get(key); got != "74332" {
-							t.Errorf("%s = %q, want 74332", key, got)
+						if got := r.URL.Query().Get(key); got != "74932" {
+							t.Errorf("%s = %q, want 74932", key, got)
 						}
 					}
-					if got := r.URL.Query().Get("version_name"); got != "7.4.3.32" {
-						t.Errorf("version_name = %q, want 7.4.3.32", got)
+					if got := r.URL.Query().Get("version_name"); got != "7.4.9.32" {
+						t.Errorf("version_name = %q, want 7.4.9.32", got)
 					}
 					body := ""
 					if strings.HasSuffix(r.URL.Path, "mobile-alt") && mode == "alternate" {
@@ -231,12 +231,12 @@ func TestMiniReelMobileV5V77FallbackOrderAndSameIdentity(t *testing.T) {
 					t.Errorf("video_tab identity = %q, want 101", got)
 				}
 				for _, key := range []string{"version_code", "manifest_version_code", "update_version_code"} {
-					if got := r.URL.Query().Get(key); got != "74332" {
-						t.Errorf("video_tab %s = %q, want 74332", key, got)
+					if got := r.URL.Query().Get(key); got != "74932" {
+						t.Errorf("video_tab %s = %q, want 74932", key, got)
 					}
 				}
-				if got := r.URL.Query().Get("version_name"); got != "7.4.3.32" {
-					t.Errorf("video_tab version_name = %q, want 7.4.3.32", got)
+				if got := r.URL.Query().Get("version_name"); got != "7.4.9.32" {
+					t.Errorf("video_tab version_name = %q, want 7.4.9.32", got)
 				}
 				if r.URL.Query().Get("device_type") != "PGT-AN10" || r.URL.Query().Get("os_version") != "12" || r.URL.Query().Get("channel") != "vivo_8662_64" {
 					t.Error("recovery did not retain the v7.7 mobile query profile")

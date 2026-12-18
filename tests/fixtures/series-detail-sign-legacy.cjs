@@ -4,7 +4,7 @@ var assert = require('assert'), crypto = require('crypto'), querystring = requir
 require('../../webos/service/runtime-compat');
 var sign = require('../../webos/service/series-detail-sign');
 var passport = require('../../webos/service/passport-sign');
-var values = { aid: '8662', device_id: '123', iid: '456', version_name: '7.3.5.32', os_version: '16', device_type: '25053RT47C', channel: 'update_64', custom: '中文 / +&', _rticket: 'stale' };
+var values = { aid: '8662', device_id: '123', iid: '456', version_name: '7.4.9.32', os_version: '16', device_type: '25053RT47C', channel: 'update_64', custom: '中文 / +&', _rticket: 'stale' };
 var original = JSON.stringify(values), body = Buffer.from('{"series_id":"9000000000000000001"}');
 var signed = sign('/novel/player/multi_video_detail/preload/v1', 'POST', values, body, 1800000000000);
 assert.strictEqual(JSON.stringify(values), original);

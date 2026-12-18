@@ -42,9 +42,9 @@ const (
 	miniReelAPIPath            = "/novel/player/multi_video_model/v1/"
 	miniReelVideoTabBase       = "https://api5-normal-sinfonlineb.fqnovel.com"
 	miniReelVideoTabPath       = "/reading/bookapi/video_tab/multi_video_model/v1/"
-	miniReelAppUA              = "com.phoenix.read/73532 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
+	miniReelAppUA              = "com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 	miniReelPlaybackUA         = "com.phoenix.read/71532 (Linux; U; Android 9; SM-N9860; Build/PQ3A.190705.10241111;tt-ok/3.12.13.20)"
-	miniReelFallbackUA         = "com.phoenix.read/71332 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
+	miniReelFallbackUA         = "com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)"
 	miniReelDeviceTimeout      = 8 * time.Second
 	miniReelFallbackTimeout    = 15 * time.Second
 	miniReelFallbackMaxHops    = 3
@@ -1399,11 +1399,11 @@ func miniReelNativeOptionsAttemptProfile(ctx context.Context, vid, endpoint stri
 		"_rticket": {strconv.FormatInt(stamp, 10)}, "ac": {"wifi"}, "aid": {"8662"}, "app_name": {"novelread"},
 		"channel": {"update_64"}, "cdid": {device.cdid}, "device_brand": {"Redmi"}, "device_id": {device.deviceID},
 		"device_platform": {"android"}, "device_type": {"25053RT47C"}, "dpi": {"520"},
-		"dragon_device_type": {"phone"}, "host_abi": {"arm64-v8a"}, "iid": {device.installID}, "is_android_pad_screen": {"0"}, "language": {"zh"}, "manifest_version_code": {"71332"},
+		"dragon_device_type": {"phone"}, "host_abi": {"arm64-v8a"}, "iid": {device.installID}, "is_android_pad_screen": {"0"}, "language": {"zh"}, "manifest_version_code": {"74932"},
 		"need_personal_recommend": {"1"},
 		"os":                      {"android"}, "os_api": {"36"}, "os_version": {"16"}, "resolution": {"1280*2772"},
-		"player_so_load": {"1"}, "pv_player": {"71332"}, "ssmix": {"a"}, "update_version_code": {"71332"}, "version_code": {"71332"},
-		"version_name": {"7.1.3.32"}, "compliance_status": {"0"},
+		"player_so_load": {"1"}, "pv_player": {"74932"}, "ssmix": {"a"}, "update_version_code": {"74932"}, "version_code": {"74932"},
+		"version_name": {"7.4.9.32"}, "compliance_status": {"0"},
 	}
 	deviceLevel := 1
 	if plainJSON {
@@ -1694,18 +1694,18 @@ func miniReelVideoTabOptionsWithClient(ctx context.Context, vid, endpoint string
 		"iid":                       {device.installID},
 		"is_android_pad_screen":     {"0"},
 		"language":                  {"zh"},
-		"manifest_version_code":     {"71332"},
+		"manifest_version_code":     {"74932"},
 		"need_personal_recommend":   {"1"},
 		"os":                        {"android"},
 		"os_api":                    {"36"},
 		"os_version":                {"16"},
 		"resolution":                {"1280*2772"},
 		"player_so_load":            {"1"},
-		"pv_player":                 {"71332"},
+		"pv_player":                 {"74932"},
 		"ssmix":                     {"a"},
-		"update_version_code":       {"71332"},
-		"version_code":              {"71332"},
-		"version_name":              {"7.1.3.32"},
+		"update_version_code":       {"74932"},
+		"version_code":              {"74932"},
+		"version_name":              {"7.4.9.32"},
 		"compliance_status":         {"0"},
 		"video_id":                  {vid},
 		"video_id_type":             {"0"},

@@ -8,21 +8,21 @@ var ALTERNATE_ENDPOINT =
 var VIDEO_TAB_ENDPOINT = 'https://api5-normal-sinfonlineb.fqnovel.com';
 var VIDEO_TAB_PATH = '/reading/bookapi/video_tab/multi_video_model/v1/';
 var VIDEO_TAB_UA =
-  'com.phoenix.read/73932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
+  'com.phoenix.read/74932 (Linux; U; Android 16; zh_CN; 25053RT47C; Build/BP2A.250605.031.A3; Cronet/TTNetVersion:04657795 2026-01-23 QuicVersion:c67e9834 2025-09-08)';
 var UA =
-  'com.phoenix.read/73932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)';
+  'com.phoenix.read/74932 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)';
 function query(d) {
   return {
     aid: '8662',
     app_name: 'novelread',
-    version_code: '74332',
-    version_name: '7.4.3.32',
-    manifest_version_code: '74332',
+    version_code: '74932',
+    version_name: '7.4.9.32',
+    manifest_version_code: '74932',
     channel: 'vivo_8662_64',
     device_platform: 'android',
     device_type: 'PGT-AN10',
     os_version: '12',
-    update_version_code: '74332',
+    update_version_code: '74932',
     iid: d.installID,
     cdid: d.cdid,
     device_id: d.deviceID
