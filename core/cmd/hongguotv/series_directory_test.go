@@ -156,26 +156,29 @@ func TestSeriesDirectoryRepairsPreviewAndPreservesMetadata(t *testing.T) {
 					io.WriteString(w, directoryWebPage(vids))
 					return
 				}
-				if r.URL.Path != "/novel/player/multi_video_detail/preload/v1" {
-					if r.URL.Path == seriesDetailSinglePath && mode == "app-down" {
-						io.WriteString(w, `{"code":0,"data":{}}`)
-						return
-					}
-					t.Errorf("unexpected path %s", r.URL.Path)
-					w.WriteHeader(404)
-					return
-				}
-				reads.Add(1)
-				var body map[string]any
-				if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&body) != nil || body["series_id"] != directoryFixtureID || body["dr_scene"] != "preload" || r.Header.Get("X-Gorgon") != "" || r.Header.Get("X-Helios") == "" || r.Header.Get("X-Medusa") == "" || r.Header.Get("Cookie") != "" {
-					t.Error("invalid signed anonymous directory request")
-				}
-				if mode == "app-down" {
-					io.WriteString(w, `{"code":0,"data":{}}`)
-					return
-				}
-				b, _ := json.Marshal(directoryFixture(t))
-				w.Write(b)
+switch r.URL.Path {
+			case seriesDetailAppPath, seriesDetailSinglePath:
+			default:
+				t.Errorf("unexpected path %s", r.URL.Path)
+				w.WriteHeader(404)
+				return
+			}
+			reads.Add(1)
+			var body map[string]any
+			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&body) != nil || body["series_id"] != directoryFixtureID || r.Header.Get("X-Helios") == "" || r.Header.Get("X-Medusa") == "" || r.Header.Get("Cookie") != "" {
+				t.Error("invalid signed anonymous directory request")
+			}
+			// Both live directory routes keep the ordinary Passport signature:
+			// the V5 playback profile makes upstream answer with an empty body.
+			if r.Header.Get("X-Gorgon") == "" {
+				t.Errorf("directory route %s used the wrong signature profile", r.URL.Path)
+			}
+			if mode == "app-down" {
+				io.WriteString(w, `{"code":0,"data":{}}`)
+				return
+			}
+			b, _ := json.Marshal(directoryFixture(t))
+			w.Write(b)
 			}))
 			defer s.Close()
 			c := newHongguoClient()
@@ -220,7 +223,7 @@ func TestSeriesDirectoryCancellationStopsFallback(t *testing.T) {
 					io.WriteString(w, directoryWebPage([]string{"v1_preview"}))
 					return
 				}
-				if strings.Contains(r.URL.Path, "preload") {
+				if r.URL.Path == seriesDetailAppPath {
 					reads.Add(1)
 					if phase == "single" {
 						return // HTTP 200 + empty body, as seen upstream.
@@ -315,9 +318,11 @@ func TestSeriesDirectorySingleFallback(t *testing.T) {
 					if mode == "web-down" {
 						status = 503
 					}
-				case seriesDetailPreloadPath:
-					if deadline, ok := r.Context().Deadline(); !ok || time.Until(deadline) > 5*time.Second {
-						t.Fatal("preload has no bounded fallback budget")
+				case seriesDetailAppPath:
+					// The App route fails first, so the single-detail route
+					// remains the recovery path under test.
+					if deadline, ok := r.Context().Deadline(); !ok || time.Until(deadline) > 9*time.Second {
+						t.Fatal("App directory has no bounded fallback budget")
 					}
 					switch mode {
 					case "business":
@@ -345,7 +350,12 @@ func TestSeriesDirectorySingleFallback(t *testing.T) {
 					if r.Header.Get("Cookie") != "" || r.Header.Get("X-Tt-Token") != "" {
 						t.Fatal("anonymous directory borrowed user account")
 					}
-					assertDetailV5Request(t, r, actual)
+					// The single-detail route keeps the ordinary Passport
+					// signature: the V5 profile makes upstream answer with an
+					// empty body.
+					if r.Header.Get("X-Gorgon") == "" {
+						t.Fatal("single detail did not use the Passport profile")
+					}
 					p := directoryFixture(t)
 					p["data"] = p["data"].(map[string]any)[directoryFixtureID]
 					if mode == "single-wrong" {
@@ -362,7 +372,7 @@ func TestSeriesDirectorySingleFallback(t *testing.T) {
 				return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
 			})
 			d, err := c.SeriesDetail(context.Background(), directoryFixtureID)
-			if strings.Join(calls, ",") != "/detail,"+seriesDetailPreloadPath+","+seriesDetailSinglePath {
+			if strings.Join(calls, ",") != "/detail,"+seriesDetailAppPath+","+seriesDetailSinglePath {
 				t.Fatalf("unexpected fallback sequence: %v", calls)
 			}
 			if strings.HasPrefix(mode, "single-") {
@@ -392,14 +402,14 @@ func TestSeriesDetailRetriesWithRegisteredDeviceIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	seenDevices := make(chan string, 4)
-	var preloadReads atomic.Int32
+	var appReads atomic.Int32
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/detail" {
 			io.WriteString(w, directoryWebPage([]string{"v1_preview"}))
 			return
 		}
-		if strings.Contains(r.URL.Path, "preload") {
-			n := preloadReads.Add(1)
+		if r.URL.Path == seriesDetailAppPath {
+			n := appReads.Add(1)
 			seenDevices <- r.URL.Query().Get("device_id")
 			if n == 1 {
 				w.WriteHeader(http.StatusOK) // anonymous identity rejected with an empty body
@@ -418,8 +428,8 @@ func TestSeriesDetailRetriesWithRegisteredDeviceIdentity(t *testing.T) {
 	if err != nil || len(d.VidList) != 5 {
 		t.Fatalf("registered retry failed: %v count=%d", err, len(d.VidList))
 	}
-	if preloadReads.Load() != 2 {
-		t.Fatalf("expected anonymous then registered preload, got %d", preloadReads.Load())
+	if appReads.Load() != 2 {
+		t.Fatalf("expected anonymous then registered directory request, got %d", appReads.Load())
 	}
 	first, second := <-seenDevices, <-seenDevices
 	if first == registeredDevice {

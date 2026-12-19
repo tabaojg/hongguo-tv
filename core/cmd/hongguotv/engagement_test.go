@@ -50,9 +50,9 @@ func TestEngagementReadProtocolAndMissingCommentFallback(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.URL.Path)
 		switch r.URL.Path {
-		case "/novel/player/multi_video_detail/preload/v1":
+		case seriesDetailAppPath:
 			if r.Method != http.MethodPost {
-				t.Error("wrong preload method")
+				t.Error("wrong directory method")
 			}
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)

@@ -2,7 +2,9 @@ package jsupdate
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -57,73 +59,98 @@ func (l *lab) offerProfile(rev uint64, b []byte, enabled bool) {
 	l.manifestMode = ""
 	l.mu.Unlock()
 }
-func revisedProfile(rev int) []byte {
-	return []byte(strings.Replace(string(playbackprofile.Builtin()), `"revision": 1`, `"revision": `+string(rune('0'+rev)), 1))
+// builtinProfileRevision reports the revision carried by the embedded
+// baseline. The baseline revision moves whenever the baseline bytes change,
+// so the fixtures derive their numbers from it instead of hard-coding one.
+func builtinProfileRevision() int64 {
+	var p struct {
+		Revision int64 `json:"revision"`
+	}
+	if json.Unmarshal(playbackprofile.Builtin(), &p) != nil {
+		return 0
+	}
+	return p.Revision
+}
+
+// revisedProfile returns the embedded baseline with its revision replaced.
+func revisedProfile(rev int64) []byte {
+	current := builtinProfileRevision()
+	return []byte(strings.Replace(string(playbackprofile.Builtin()),
+		fmt.Sprintf(`"revision": %d`, current), fmt.Sprintf(`"revision": %d`, rev), 1))
+}
+
+// profileQuality renders the quality a data runtime reports for a revision.
+func profileQuality(rev int64) string {
+	return string(rune('0' + rev))
 }
 func TestProfileAutomaticDataActivationRestoreAndDisable(t *testing.T) {
 	l := profileLab(t)
-	l.quality("1") // no preference or JS enable required
+	base := builtinProfileRevision()
+	revised := base + 1
+	l.quality(profileQuality(base)) // no preference or JS enable required
 	if _, ok := l.m.runtime.(*dataRuntime); !ok {
 		t.Fatal("not native data runtime")
 	}
-	l.offerProfile(1, revisedProfile(2), true)
+	l.offerProfile(1, revisedProfile(revised), true)
 	l.check()
-	l.quality("2")
+	l.quality(profileQuality(revised))
 	l.restart()
-	l.quality("2")
+	l.quality(profileQuality(revised))
 	l.mu.Lock()
 	l.manifestMode = "offline"
 	l.mu.Unlock()
 	if l.m.Check(context.Background()) == nil {
 		t.Fatal("expected offline")
 	}
-	l.quality("2")
+	l.quality(profileQuality(revised))
 	l.offerProfile(2, nil, false)
 	l.check()
-	l.quality("1")
+	l.quality(profileQuality(base))
 	l.restart()
-	l.quality("1")
-	l.offerProfile(1, revisedProfile(2), true)
+	l.quality(profileQuality(base))
+	l.offerProfile(1, revisedProfile(revised), true)
 	if l.m.Check(context.Background()) == nil {
 		t.Fatal("accepted replay after disable")
 	}
-	l.quality("1")
+	l.quality(profileQuality(base))
 }
 func TestProfileRejectsInvalidCandidateAndCrossChannelControls(t *testing.T) {
 	l := profileLab(t)
-	l.offerProfile(1, revisedProfile(2), true)
+	base := builtinProfileRevision()
+	revised := base + 1
+	l.offerProfile(1, revisedProfile(revised), true)
 	l.check()
-	l.quality("2")
-	invalid := []byte(strings.Replace(string(revisedProfile(3)), `"${magic}"`, `"${ts}"`, 1))
+	l.quality(profileQuality(revised))
+	invalid := []byte(strings.Replace(string(revisedProfile(revised+1)), `"${magic}"`, `"${ts}"`, 1))
 	l.offerProfile(2, invalid, true)
 	if l.m.Check(context.Background()) == nil {
 		t.Fatal("accepted invalid reference type")
 	}
-	l.quality("2")
-	l.offerProfile(2, revisedProfile(3), true)
+	l.quality(profileQuality(revised))
+	l.offerProfile(2, revisedProfile(revised+1), true)
 	l.mu.Lock()
 	l.env.Signature = strings.Repeat("A", 88)
 	l.mu.Unlock()
 	if l.m.Check(context.Background()) == nil {
 		t.Fatal("accepted bad signature")
 	}
-	l.quality("2")
-	l.offerProfile(2, revisedProfile(3), true)
+	l.quality(profileQuality(revised))
+	l.offerProfile(2, revisedProfile(revised+1), true)
 	l.mu.Lock()
 	l.script = []byte("<html>bad proxy</html>")
 	l.mu.Unlock()
 	if l.m.Check(context.Background()) == nil {
 		t.Fatal("accepted bad digest")
 	}
-	l.quality("2")
+	l.quality(profileQuality(revised))
 	l.offer(2, script("v2", success("bad")), "v2")
 	if l.m.Check(context.Background()) == nil {
 		t.Fatal("accepted JS manifest in JSON channel")
 	}
-	l.quality("2")
-	l.offerProfile(3, revisedProfile(3), true)
+	l.quality(profileQuality(revised))
+	l.offerProfile(3, revisedProfile(revised+1), true)
 	l.check()
-	l.quality("3")
+	l.quality(profileQuality(revised + 1))
 	l.offerProfile(4, nil, false)
 	if _, e := VerifyStoredControl(l.env, l.config.PublicKey); e == nil {
 		t.Fatal("JS accepted JSON disable")

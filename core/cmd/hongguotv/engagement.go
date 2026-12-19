@@ -96,10 +96,7 @@ func (c *passportClient) Engagement(ctx context.Context, series, vid string) (En
 	if !validID(series) || !validID(vid) || series == "0" || vid == "0" {
 		return Engagement{}, errors.New("短剧或视频 ID 无效")
 	}
-	p, err := c.cloudJSON(ctx, "/novel/player/multi_video_detail/preload/v1", http.MethodPost, nil, map[string]any{
-		"dr_scene": "preload", "series_id": series,
-		"biz_param": map[string]any{"detail_page_version": 0, "disable_digg_stat": false, "disable_video_relate_book": false, "need_all_video_definition": false, "need_mp4_align": false, "source": 7, "use_os_player": false, "use_server_dns": false},
-	})
+	p, err := c.seriesDirectoryPayloadMulti(ctx, []string{series})
 	if err != nil {
 		return Engagement{}, err
 	}

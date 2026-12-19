@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strconv"
 	"time"
 )
@@ -31,51 +30,18 @@ func (c *hongguoClient) SeriesDetail(ctx context.Context, seriesID string) (Seri
 	return c.seriesDetailWithIdentity(ctx, seriesID, nil)
 }
 
-// detailPreload requests the public App episode directory with the given
-// identity. Keeping this in one place lets the caller retry with a different
-// device identity when the anonymous request is rejected upstream.
-func (c *hongguoClient) detailPreload(ctx context.Context, session accountSession, body map[string]any) (map[string]any, error) {
-	client := newPassportClient(session)
-	client.base = c.apiBase
-	client.http.Transport = c.httpClient.Transport
-	return client.cloudJSON(ctx, seriesDetailPreloadPath, http.MethodPost, nil, body)
-}
-
 // directoryWithIdentity resolves a complete episode directory with the given
-// identity. A failed/partial preload (including an HTTP 200 empty body) falls
-// back once to the single-detail endpoint, whose envelope is data.video_data
-// rather than data[seriesID].video_data. The preload gets a bounded budget so
-// the fallback still fits in the caller's overall deadline; a failed/partial
-// preload must never become a preview.
+// identity. The upstream episode-directory routes are attempted in order; a
+// route that answers with an HTTP 200 empty body, a business error or a
+// partial directory never becomes a preview. Each route gets a bounded budget
+// so the fallback still fits in the caller's overall deadline; a failed or
+// partial route must never become a preview.
 func (c *hongguoClient) directoryWithIdentity(ctx context.Context, seriesID string, session accountSession) (SeriesDetailResult, error) {
-	body := map[string]any{
-		"dr_scene": "preload", "series_id": seriesID,
-		"biz_param": map[string]any{"detail_page_version": 0, "disable_digg_stat": false, "disable_video_relate_book": false, "need_all_video_definition": false, "need_mp4_align": false, "source": 7, "use_os_player": false, "use_server_dns": false},
-	}
-	preloadCtx, stop := context.WithTimeout(ctx, 5*time.Second)
-	payload, err := c.detailPreload(preloadCtx, session, body)
-	stop()
-	if ctx.Err() != nil {
-		return SeriesDetailResult{}, ctx.Err()
-	}
-	if err == nil {
-		if result, parseErr := parseAppSeriesDirectory(payload, seriesID); parseErr == nil {
-			return result, nil
-		}
-	}
-	// Single-detail fallback. Keep its envelope explicit and apply the same
-	// full-directory checks as the preload path.
-	client := newPassportClient(session)
-	client.base = c.apiBase
-	client.http.Transport = c.httpClient.Transport
-	payload, err = client.cloudJSON(ctx, seriesDetailSinglePath, http.MethodPost, nil, map[string]any{
-		"series_id": seriesID,
-		"biz_param": map[string]any{"caller_scene": "single_col", "detail_page_version": 0, "from_video_id": "", "need_all_video_definition": false, "need_mp4_align": false, "source": 4, "video_id_type": 1},
-	})
+	payload, err := c.seriesDirectoryPayload(ctx, session, seriesID)
 	if err != nil {
 		return SeriesDetailResult{}, err
 	}
-	return parseSingleSeriesDirectory(payload, seriesID)
+	return parseSeriesDirectoryEntry(payload["code"], seriesDirectoryEntry(payload, seriesID), seriesID)
 }
 
 // seriesDetailWithIdentity accepts an optional registered account session. The
@@ -135,10 +101,17 @@ func (c *hongguoClient) seriesDetailWithIdentity(ctx context.Context, seriesID s
 	return app, nil
 }
 
-func parseAppSeriesDirectory(payload map[string]any, seriesID string) (SeriesDetailResult, error) {
+// seriesDirectoryEntry returns the per-series envelope of a directory
+// response. The scene-less multi_video_detail route nests the episode rows
+// under data[seriesID].video_data, the same as the preload route.
+func seriesDirectoryEntry(payload map[string]any, seriesID string) map[string]any {
 	data, _ := asMap(payload["data"])
 	entry, _ := asMap(data[seriesID])
-	return parseSeriesDirectoryEntry(payload["code"], entry, seriesID)
+	return entry
+}
+
+func parseAppSeriesDirectory(payload map[string]any, seriesID string) (SeriesDetailResult, error) {
+	return parseSeriesDirectoryEntry(payload["code"], seriesDirectoryEntry(payload, seriesID), seriesID)
 }
 
 func parseSingleSeriesDirectory(payload map[string]any, seriesID string) (SeriesDetailResult, error) {

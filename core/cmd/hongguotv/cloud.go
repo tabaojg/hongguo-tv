@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -548,10 +547,7 @@ func (c *passportClient) libraryMetadata(ctx context.Context, ids []string) (map
 			return nil, errors.New("云端详情项目身份无效")
 		}
 	}
-	p, err := c.cloudJSON(ctx, "/novel/player/multi_video_detail/preload/v1", http.MethodPost, nil, map[string]any{
-		"dr_scene": "preload", "series_id": strings.Join(ids, ","),
-		"biz_param": map[string]any{"detail_page_version": 0, "disable_digg_stat": false, "disable_video_relate_book": false, "need_all_video_definition": false, "need_mp4_align": false, "source": 7, "use_os_player": false, "use_server_dns": false},
-	})
+	p, err := c.seriesDirectoryPayloadMulti(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

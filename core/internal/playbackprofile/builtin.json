@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "note": "Native protocol baseline; adapted from miaoxiaohu/hongguoTV 312e7f2, GPL-3.0-only. Control revision belongs to signed manifest.",
-  "revision": 1,
-  "updatedAt": "2026-11-23",
+  "revision": 2,
+  "updatedAt": "2026-12-19",
   "v5": {
     "magic": "2d4b4fca49750d433fb5ae2c226dcc56",
     "deviceProfile": {
@@ -232,7 +232,7 @@
     },
     "deviceLevel": 1,
     "medusa": {
-      "flags": "4480000000000000",
+      "flags": "0000000000000000",
       "env": [
         {
           "tag": 1,
@@ -374,7 +374,7 @@
         {
           "tag": 21,
           "type": "sint",
-          "value": 312
+          "value": 369
         },
         {
           "tag": 23,

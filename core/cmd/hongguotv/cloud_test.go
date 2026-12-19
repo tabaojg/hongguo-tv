@@ -112,11 +112,11 @@ func TestCloudBatchMetadataAndUnavailableFavorite(t *testing.T) {
 			ioJSON(w, `{"code":0,"data":{"data_list":[],"has_more":false}}`)
 		case "/reading/bookapi/bookshelf/video/list/v":
 			ioJSON(w, `{"code":0,"data":{"video_shelf_info":[{"series_id":"7690163276214176792","collect_time":1700000000},{"series_id":"7690163276214176794","collect_time":1699999900}]}}`)
-		case "/novel/player/multi_video_detail/preload/v1":
+		case seriesDetailAppPath:
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)
 			biz, _ := asMap(body["biz_param"])
-			if r.Method != "POST" || body["dr_scene"] != "preload" || body["series_id"] != fixtureSeries+","+other || biz["source"] != float64(7) || biz["detail_page_version"] != float64(0) {
+			if r.Method != "POST" || body["dr_scene"] != nil || body["series_id"] != fixtureSeries+","+other || biz["source"] != float64(7) || biz["detail_page_version"] != float64(0) {
 				t.Error("wrong batch metadata protocol")
 			}
 			ioJSON(w, `{"code":0,"data":{"7690163276214176792":{"video_data":{"series_id_str":"7690163276214176792","series_title":"批量收藏","episode_cnt":80,"series_cover":"https://example.com/poster.jpg"}}}}`)
@@ -166,7 +166,7 @@ func TestCloudUnavailableMetadataDoesNotBlockMembershipOrUpload(t *testing.T) {
 			ioJSON(w, `{"code":0,"data":{"data_list":[{"book_id_str":"7690163276214176792","book_name":"已有历史","vid_index":1,"read_timestamp_ms":1700000000000}],"has_more":false}}`)
 		case "/reading/bookapi/bookshelf/video/list/v":
 			ioJSON(w, `{"code":0,"data":{"video_shelf_info":[{"series_id":"7690163276214176794","collect_time":1700000000}]}}`)
-		case "/novel/player/multi_video_detail/preload/v1":
+		case seriesDetailAppPath, seriesDetailSinglePath:
 			ioJSON(w, `{"code":101000}`)
 		case "/reading/bookapi/read_progress/get/v":
 			ioJSON(w, `{"code":0,"video_data":[]}`)
@@ -245,7 +245,7 @@ func TestCloudMetadataIdentityFailuresDoNotBlockSync(t *testing.T) {
 						ioJSON(w, `{"code":0,"data":{"data_list":[{"book_id_str":"7690163276214176792","book_name":"已有历史","vid_index":1,"read_timestamp_ms":1700000000000}],"has_more":false}}`)
 					case "/reading/bookapi/bookshelf/video/list/v":
 						ioJSON(w, `{"code":0,"data":{"video_shelf_info":[{"series_id":"7690163276214176795","collect_time":1700000000},{"series_id":"7690163276214176794","collect_time":1700000000}]}}`)
-					case "/novel/player/multi_video_detail/preload/v1":
+					case seriesDetailAppPath:
 						data := bad.data
 						if recovered.Load() {
 							data = `{"series_id_str":"7690163276214176795","series_title":"恢复后的资料","series_cover":"https://example.com/recovered.jpg"}`

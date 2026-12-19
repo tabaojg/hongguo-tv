@@ -8,11 +8,41 @@ import (
 	"testing"
 )
 
-func TestBaselineAndIndependentKotlinVectors(t *testing.T) {
-	p, e := Parse(Builtin())
+// The captured official vectors predate the current upstream signing
+// contract, so they pin the two envelope constants that changed. Everything
+// else must still reproduce the capture byte for byte.
+const (
+	capturedFlags   = "4480000000000000"
+	capturedField21 = 312
+)
+
+func withCapturedConstants(t *testing.T) *Profile {
+	t.Helper()
+	var doc map[string]any
+	if e := json.Unmarshal(Builtin(), &doc); e != nil {
+		t.Fatal(e)
+	}
+	medusa := doc["v5"].(map[string]any)["medusa"].(map[string]any)
+	medusa["flags"] = capturedFlags
+	for _, field := range medusa["message"].([]any) {
+		m := field.(map[string]any)
+		if int(m["tag"].(float64)) == 21 {
+			m["value"] = capturedField21
+		}
+	}
+	pinned, e := json.Marshal(doc)
 	if e != nil {
 		t.Fatal(e)
 	}
+	p, e := Parse(pinned)
+	if e != nil {
+		t.Fatal(e)
+	}
+	return p
+}
+
+func TestBaselineAndIndependentKotlinVectors(t *testing.T) {
+	p := withCapturedConstants(t)
 	var rows []struct {
 		Values                map[string]string `json:"values"`
 		Stamp                 int64             `json:"stamp"`
@@ -45,6 +75,32 @@ func TestBaselineAndIndependentKotlinVectors(t *testing.T) {
 		if e != nil || got.Query != r.Query || got.Headers["X-Medusa"] != r.Medusa || got.Headers["X-Helios"] != r.Helios {
 			t.Fatalf("independent vector mismatch ts=%d err=%v", stamp, e)
 		}
+	}
+}
+
+// The shipped baseline must carry the envelope constants that upstream
+// currently accepts. The historical values answer with HTTP 200 and an empty
+// body, which is indistinguishable from a transport failure.
+func TestBaselineUsesCurrentUpstreamEnvelopeConstants(t *testing.T) {
+	p, e := Parse(Builtin())
+	if e != nil {
+		t.Fatal(e)
+	}
+	if p.V5.Medusa.Flags != "0000000000000000" {
+		t.Fatalf("baseline flags %s are rejected upstream", p.V5.Medusa.Flags)
+	}
+	field21 := int64(-1)
+	for _, field := range p.V5.Medusa.Message {
+		if field.Tag == 21 {
+			n, ok := field.literal.(int64)
+			if !ok {
+				t.Fatal("message field 21 is not an integer")
+			}
+			field21 = n
+		}
+	}
+	if field21 != 369 {
+		t.Fatalf("baseline message field 21 is %d, expected 369", field21)
 	}
 }
 func TestRejectInvalidConfigurationBeforeActivation(t *testing.T) {
@@ -97,7 +153,7 @@ func TestProfileOnlyChangesAndCancel(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	b := strings.Replace(string(Builtin()), `"value": 312`, `"value": 377`, 1)
+	b := strings.Replace(string(Builtin()), `"value": 369`, `"value": 377`, 1)
 	q, e := Parse([]byte(b))
 	if e != nil {
 		t.Fatal(e)

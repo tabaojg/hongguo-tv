@@ -129,7 +129,7 @@ func TestCloudCreatorAlbumSyncPreservesMembershipProgressAndDetailRoute(t *testi
 						rows = append(rows, map[string]any{"series_id": fixtureAlbumID, "collect_time": 1700000000})
 					}
 					writeJSON(w, 200, map[string]any{"code": 0, "data": map[string]any{"video_shelf_info": rows}})
-				case "/novel/player/multi_video_detail/preload/v1":
+				case seriesDetailAppPath:
 					ioJSON(w, payload)
 				case "/reading/bookapi/read_progress/get/v":
 					progressReads++

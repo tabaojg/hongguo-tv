@@ -5,12 +5,21 @@ var root=path.resolve(__dirname,'../..');require(path.join(root,'webos/service/r
 var profile=require(path.join(root,'webos/service/playback-profile'));
 var baseline=fs.readFileSync(path.join(root,'webos/service/playback-profile.json'));
 var p=profile.parse(baseline),rows=JSON.parse(fs.readFileSync(path.join(root,'core/internal/jsresolver/testdata/signing-v5-official.json')));
+// The captured official vectors predate the current upstream signing
+// contract. Pin the two envelope constants that changed so the rest of the
+// engine still has to reproduce the capture byte for byte.
+var captured=JSON.parse(baseline.toString());
+captured.v5.medusa.flags='4480000000000000';
+captured.v5.medusa.message.forEach(function(f){if(f.tag===21)f.value=312;});
+var vectorProfile=profile.parse(Buffer.from(JSON.stringify(captured)));
 rows.forEach(function(row){
  var stamp=row.stamp||row.ts*1000,values={};
  row.query.split('&_rticket=')[0].split('&').forEach(function(part){var k=part.split('=')[0];values[k]=row.values[k];});
- var got=p.sign(values,Buffer.alloc(0),stamp,[2147483648,2147483648,2147483648,2147483648],{nonce:'synthetic',started:1800000000000,now:1800000000000,launch:110,pid:11001});
+ var got=vectorProfile.sign(values,Buffer.alloc(0),stamp,[2147483648,2147483648,2147483648,2147483648],{nonce:'synthetic',started:1800000000000,now:1800000000000,launch:110,pid:11001});
  assert.strictEqual(got.query,row.query);assert.strictEqual(got.headers['X-Medusa'],row.medusa);assert.strictEqual(got.headers['X-Helios'],row.helios);
 });
+// The shipped baseline must carry the envelope constants upstream accepts now.
+assert.strictEqual(p.flags.toString('hex'),'0000000000000000');
 function rejected(edit){var value=JSON.parse(baseline);edit(value);assert.throws(function(){profile.parse(JSON.stringify(value));});}
 rejected(function(v){v.v5.medusa.message[0].value='${ts}';});
 rejected(function(v){v.v5.medusa.device[0].value='${env}';});

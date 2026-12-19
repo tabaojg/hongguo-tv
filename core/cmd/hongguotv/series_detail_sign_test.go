@@ -47,16 +47,18 @@ func TestSeriesDetailV5EndpointIsolation(t *testing.T) {
 		name, method, path string
 		v5                 bool
 	}{
-		{"directory-stats-metadata", "POST", seriesDetailPreloadPath, true},
-		{"single-directory", "POST", seriesDetailSinglePath, true},
+		// Both live directory routes keep the ordinary Passport signature:
+		// the V5 playback profile makes upstream answer with an empty body.
+		{"directory-stats-metadata", "POST", seriesDetailAppPath, false},
+		{"single-directory", "POST", seriesDetailSinglePath, false},
 		{"login", "POST", "/passport/mobile/sms_login/", false},
 		{"favorite-write", "POST", "/reading/bookapi/bookshelf/video/update/v", false},
 		{"like-write", "POST", "/novel/articleapi/do_action/v1/", false},
 		{"comment-read", "GET", "/novel/commentapi/comment/list/123/v1/", false},
 		{"album-directory", "POST", "/novel/player/album_detail/v1/", false},
 		{"playback-model", "POST", "/novel/player/multi_video_model/player/v1", false},
-		{"different-method", "GET", seriesDetailPreloadPath, false},
-		{"different-path", "POST", seriesDetailPreloadPath + "/extra", false},
+		{"different-method", "GET", seriesDetailAppPath, false},
+		{"different-path", "POST", seriesDetailAppPath + "/extra", false},
 		{"single-different-method", "GET", seriesDetailSinglePath, false},
 		{"single-different-path", "POST", seriesDetailSinglePath + "extra", false},
 		{"single-missing-slash", "POST", strings.TrimSuffix(seriesDetailSinglePath, "/"), false},
@@ -100,6 +102,32 @@ func TestSeriesDetailV5EndpointIsolation(t *testing.T) {
 	}
 }
 
+// The public directory routes must never be diverted into the V5 playback
+// profile: upstream answers every one of them with an HTTP 200 empty body
+// under that envelope, which the player sees as an unavailable episode.
+func TestSeriesDirectoryRoutesNeverUseTheV5Profile(t *testing.T) {
+	for _, route := range seriesDirectoryRoutes() {
+		t.Run(route.name, func(t *testing.T) {
+			c := newPassportClient(accountSession{DeviceID: "123", InstallID: "456"})
+			c.http.Transport = miniReelTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+				if r.Header.Get("X-Gorgon") == "" {
+					t.Errorf("route %s lost the Passport signature", route.path)
+				}
+				stamp, err := strconv.ParseUint(r.Header.Get("X-Khronos"), 10, 32)
+				if err != nil {
+					t.Fatal("timestamp missing")
+				}
+				branch, _, _ := passportBranch(r.URL.RawQuery, nil, uint32(stamp))
+				if branch&15 == 12 {
+					t.Errorf("route %s used the V5 branch", route.path)
+				}
+				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"code":0,"data":{}}`))}, nil
+			})
+			_, _ = c.cloudJSON(context.Background(), route.path, http.MethodPost, nil, map[string]any{"series_id": "9000000000000000001"})
+		})
+	}
+}
+
 func TestSeriesDetailV5KeepsErrorsAndCancellation(t *testing.T) {
 	for _, tc := range []struct{ name, response string }{
 		{"empty", ""}, {"business", `{"code":403,"data":{}}`}, {"malformed", `{`},
@@ -111,7 +139,7 @@ func TestSeriesDetailV5KeepsErrorsAndCancellation(t *testing.T) {
 				calls++
 				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(tc.response))}, nil
 			})
-			_, err := c.cloudJSON(context.Background(), seriesDetailPreloadPath, "POST", nil, map[string]any{"series_id": "123"})
+			_, err := c.cloudJSON(context.Background(), seriesDetailAppPath, "POST", nil, map[string]any{"series_id": "123"})
 			if err == nil || calls != 1 || tc.name == "empty" && !errors.Is(err, errPassportEmptyResponse) {
 				t.Errorf("failure was lost or retried: %v calls=%d", err, calls)
 			}
@@ -124,7 +152,7 @@ func TestSeriesDetailV5KeepsErrorsAndCancellation(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := c.cloudJSON(ctx, seriesDetailPreloadPath, "POST", nil, map[string]any{"series_id": "123"})
+	_, err := c.cloudJSON(ctx, seriesDetailAppPath, "POST", nil, map[string]any{"series_id": "123"})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation lost: %v", err)
 	}
